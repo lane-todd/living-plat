@@ -12,6 +12,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px so
 #top { position:fixed; left:0; right:0; top:0; display:flex; align-items:flex-start; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events:none; }
 #title { min-width:0; background:var(--sheet); border:1.5px solid var(--ink); padding:6px 12px 7px; pointer-events:auto; }
 #title b { display:block; font:600 19px/1.15 var(--hand); } #title span { font-size:13px; color:var(--soft); }
+#title { position:relative; cursor:pointer; } #nm,#cov { margin-right:38px; } #fold { position:absolute; right:0; top:0; width:46px; height:46px; border:0; background:none; padding:0; } #fold svg { display:block; margin:auto; }
+.folded #title { width:46px; height:46px; padding:0; flex:none; } .folded #title > :not(#fold) { display:none; } .folded #fold { inset:-1.5px; } .folded #fold svg { transform:scaleX(-1); }
 #fil { display:flex; gap:4px; overflow-x:auto; margin:6px -4px 0; padding:3px 4px; scrollbar-width:none; } #fil button { flex:none; min-height:42px; padding:4px 12px; border:1.5px solid var(--line); background:#fff; font:600 16px var(--hand); } #fil button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
 #mapbtns { margin-left:auto; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
 #mapbtns button { width:46px; height:46px; border:1.5px solid var(--ink); background:var(--sheet); font:600 14px var(--hand); padding:0; }
@@ -44,7 +46,7 @@ input[type=range] { width:100%; accent-color:var(--tape); height:34px; } #yr { f
 textarea,input[type=text] { width:100%; border:1.5px solid var(--ink); background:#fff; padding:9px 10px; border-radius:3px; }
 table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px 0; border-top:1px solid var(--line); vertical-align:top; } td:first-child { color:var(--soft); width:38%; }
 #hud { font:600 40px/1 var(--hand); } #hud small { font-size:18px; color:var(--soft); }
-#demo { display:none; position:fixed; top:calc(132px + env(safe-area-inset-top)); left:12px; max-width:calc(100% - 84px); background:var(--ink); color:#fff; padding:5px 10px; font-size:14px; } body.demo #demo { display:block; }
+#demo { display:none; position:fixed; top:calc(132px + env(safe-area-inset-top)); left:12px; max-width:calc(100% - 84px); background:var(--ink); color:#fff; padding:5px 10px; font-size:14px; } body.demo #demo { display:block; } body.folded #demo { top:calc(10px + env(safe-area-inset-top)); left:68px; max-width:calc(100% - 136px); }
 #demo button { background:none; border:0; color:#fff; text-decoration:underline; padding:4px; }
 #toast { position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
 .thumbs { display:flex; gap:6px; flex-wrap:wrap; } .thumbs img { height:72px; border:1px solid var(--ink); }
@@ -52,7 +54,7 @@ table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px
 @keyframes press { from { transform:rotate(-2deg) scale(1.9); opacity:0; } } @media (prefers-reduced-motion:reduce) { #seal { animation:none; } }
 </style></head><body>
 <canvas id="c" aria-label="Map of the subdivision"></canvas>
-<div id="top"><div id="title"><b id="nm"></b><span id="cov"></span><div id="fil" role="group" aria-label="Filing"></div></div>
+<div id="top"><div id="title"><b id="nm"></b><span id="cov"></span><button id="fold" aria-expanded="true" aria-label="Fold the filing picker away"><svg width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 2 3 11l9 9"/></svg></button><div id="fil" role="group" aria-label="Filing"></div></div>
 <div id="mapbtns"><button id="bfit" title="Show the whole filing">Fit</button><button id="btilt" title="Tilt the map">Tilt</button><button id="bphoto" title="Show the aerial photo">Air</button><button id="bundo" title="Undo the last change" disabled>Undo</button></div></div>
 <div id="demo">Rehearsal: kept apart from real field work <button id="xdemo">Leave rehearsal</button></div>
 <div id="toast" role="status"></div>
@@ -145,8 +147,9 @@ const ROADS = []; for (const t of D.streets) { if (!t.n) continue; t.n = t.n.rep
 ROADS.sort((a, b) => b.rank - a.rank);
 const boxOf = a => a.reduce((b, p) => { for (const q of L[p].g) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; }, [1e9, 1e9, -1e9, -1e9]);
 function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; for (const c of [cv, paper]) { c.width = W * dpr; c.height = H * dpr; } anchor(); }
-function anchor() { document.documentElement.style.setProperty('--head', $('title').getBoundingClientRect().bottom + 'px'); const t = $('tray').getBoundingClientRect(), wide = W >= 860; ax = wide ? (W + 416) / 2 : W / 2; ay = wide ? H / 2 : (128 + t.top) / 2; dirty = true; }
-function fit() { const box = boxOf(F ? ids.filter(p => L[p].f === F) : ids.filter(p => !L[p].look)), t = $('tray').getBoundingClientRect(), wide = W >= 860, w = wide ? W - 470 : W - 24, h = wide ? H - 60 : t.top - 150; V.x = (box[0] + box[2]) / 2; V.y = (box[1] + box[3]) / 2; V.r = 0; V.s = Math.max(.15, Math.min(w / (box[2] - box[0]), h / ((box[3] - box[1]) * V.k))); dirty = true; }
+const folded = () => document.body.classList.contains('folded');
+function anchor() { document.documentElement.style.setProperty('--head', $('title').getBoundingClientRect().bottom + 'px'); const t = $('tray').getBoundingClientRect(), wide = W >= 860; ax = wide ? (W + 416) / 2 : W / 2; ay = wide ? H / 2 : ((folded() ? 0 : 128) + t.top) / 2; dirty = true; }
+function fit() { const box = boxOf(F ? ids.filter(p => L[p].f === F) : ids.filter(p => !L[p].look)), t = $('tray').getBoundingClientRect(), wide = W >= 860, w = wide ? W - 470 : W - 24, h = wide ? H - 60 : t.top - (folded() ? 40 : 150); V.x = (box[0] + box[2]) / 2; V.y = (box[1] + box[3]) / 2; V.r = 0; V.s = Math.max(.15, Math.min(w / (box[2] - box[0]), h / ((box[3] - box[1]) * V.k))); dirty = true; }
 const scr = (x, y, z = 0) => { const c = Math.cos(V.r), n = Math.sin(V.r), dx = x - V.x, dy = y - V.y; return [ax + V.s * (c * dx - n * dy), ay + V.s * V.k * (n * dx + c * dy) - z * V.s * Math.sqrt(1 - V.k * V.k)]; };
 const wld = (sx, sy) => { const c = Math.cos(V.r), n = Math.sin(V.r), a = (sx - ax) / V.s, b = (sy - ay) / (V.s * V.k); return [V.x + c * a + n * b, V.y - n * a + c * b]; };
 const ground = q => { const c = Math.cos(V.r) * V.s, n = Math.sin(V.r) * V.s, k = V.k; q.setTransform(dpr * c, dpr * n * k, -dpr * n, dpr * c * k, dpr * (ax - c * V.x + n * V.y), dpr * (ay - k * (n * V.x + c * V.y))); };
@@ -397,6 +400,9 @@ $('body').addEventListener('input', e => { const t = e.target; if (t.id !== 'not
   if (t.id === 'note') { put(t.dataset.lot, { note: t.value, noteAt: t.value ? new Date().toISOString() : '' }); dirty = true; } else S.sub[t.dataset.fil] = t.value; save(); });
 function pickF(id) { if (drv === 'sim') stopDrive(); setF(id); try { localStorage.setItem('livingplat-' + D.sub + '-filing', F); } catch (e) {} sel.clear(); card = null; preview = null; $('body')._h = ''; sig = ''; ui(); if (!drv) fit(); const b = $('fil').querySelector('[aria-pressed=true]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 $('fil').innerHTML = D.filings.length > 1 ? `<button data-f="">All</button>` + D.filings.map(f => `<button data-f="${f.id}">${esc(f.label)}</button>`).join('') : ''; $('fil').hidden = D.filings.length < 2;
+// a tap on the picker, anywhere but its filing buttons, folds it to a small box so more map shows; it opens unfolded every time
+$('title').onclick = e => { if (e.target.closest('#fil')) return; const on = document.body.classList.toggle('folded'), f = $('fold'); f.setAttribute('aria-expanded', !on); f.setAttribute('aria-label', on ? 'Open the filing picker' : 'Fold the filing picker away');
+  const x = ax, y = ay; anchor(); const nx = ax, ny = ay; ax = x; ay = y; const c = wld(nx, ny); ax = nx; ay = ny; V.x = c[0]; V.y = c[1]; dirty = true; };   // the map holds still
 $('fil').onclick = e => { if (e.target.dataset.f != null) pickF(e.target.dataset.f); };
 function setDemo(on) { stopDrive(); save(); demo = on; load(); if (on) S = fresh(); me = null; sel.clear(); SH = share(); air = false; changed(); }
 $('xdemo').onclick = () => { setDemo(false); go('plat'); }; $('bfit').onclick = () => { follow = false; fit(); }; $('btilt').onclick = () => { V.k = V.k < 1 ? 1 : .6; ui(); }; $('bphoto').onclick = () => { air = !air; ui(); }; $('bundo').onclick = () => doUndo();
