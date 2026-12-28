@@ -51,7 +51,7 @@ table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px
 #demo button { background:none; border:0; color:#fff; text-decoration:underline; padding:4px; }
 #bloc { position:fixed; right:12px; bottom:calc(var(--tray,300px) + 10px); width:46px; height:46px; padding:0; border:1.5px solid var(--ink); border-radius:50%; background:var(--sheet); } #bloc svg { display:block; margin:auto; } #bloc[aria-pressed=true] { background:#1A73E8; border-color:#1A73E8; color:#fff; } #bloc.wait { opacity:.6; }
 @media (max-height:600px) { #bloc { right:68px; } } @media (min-width:860px) { #bloc { bottom:16px; right:16px; } }
-body.shut #tabs { border-top-color:transparent; } #toast { position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
+body.shut #tabs { border-top-color:transparent; } #toast { pointer-events:none; position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
 .thumbs { display:flex; gap:6px; flex-wrap:wrap; } .thumbs img { height:72px; border:1px solid var(--ink); }
 #seal { display:block; margin:4px auto 10px; width:190px; height:190px; color:var(--tape); transform:rotate(-9deg); animation:press .45s cubic-bezier(.2,1.4,.5,1); }
 @keyframes press { from { transform:rotate(-2deg) scale(1.9); opacity:0; } } @media (prefers-reduced-motion:reduce) { #seal { animation:none; } }
@@ -89,7 +89,8 @@ let demo = false, S, undo = [];
 const key = () => 'livingplat-' + D.sub + (demo ? '-rehearsal' : '');
 const fresh = () => ({ lots: {}, seen: {}, ok: {}, trail: [], blocks: {}, quests: {}, sub: {} });
 function load() { try { let raw = localStorage.getItem(key()), from = D.filings[0].id; if (!raw && !demo) for (const f of D.filings) if (!raw && (raw = localStorage.getItem('livingplat-' + f.id))) from = f.id;   // work saved by the first, one-filing version carries over
-    S = Object.assign(fresh(), JSON.parse(raw || '{}')); for (const k of ['lots', 'seen', 'ok']) for (const p in S[k]) if (!L[p]) delete S[k][p]; if (typeof S.sub === 'string') { const o = S.sub; S.sub = {}; if (o) S.sub[from] = o; } } catch (e) { S = fresh(); } undo = []; }
+    S = Object.assign(fresh(), JSON.parse(raw || '{}')); for (const k of ['lots', 'seen', 'ok']) for (const p in S[k]) if (!L[p]) delete S[k][p]; if (typeof S.sub === 'string') { const o = S.sub; S.sub = {}; if (o) S.sub[from] = o; }
+    for (const p in S.ok) if (!(S.lots[p] || {}).flag && !(S.lots[p] || {}).stage && !locked(p) && 'BCM'.includes(cls0(p) || '-')) S.lots[p] = Object.assign({ t: S.ok[p] }, S.lots[p], { flag: L[p].flag }); }   /* before 1.8.1 a color that matched the records was kept only as a check mark */ catch (e) { S = fresh(); } undo = []; }
 let saveFail = false;
 function save() { try { localStorage.setItem(key(), JSON.stringify(S)); saveFail = false; } catch (e) { if (!saveFail) toast('This phone could not save. Send your work now from Wrap up.'); saveFail = true; } }
 const remember = () => { undo.push(JSON.stringify({ lots: S.lots, ok: S.ok, blocks: S.blocks, quests: S.quests })); if (undo.length > 40) undo.shift(); };
@@ -103,13 +104,15 @@ function share() {   // sold or started, by filing and dwelling type: every fili
   const t = {}; if (D.sec) return t; for (const p of lotsAll) { const k = inMarket(p), g = t[k] = t[k] || { n: 0, sold: 0 }; g.n++; if (L[p].sold || L[p].lt || started(p)) g.sold++; } return t;
 }
 let SH = {};
+const at80 = p => { const g = locked(p) ? null : SH[inMarket(p)]; return !!g && g.sold / g.n >= .8; };   // once a type reaches 80% in its filing, every lot of it is at full market, whatever pencil was used
 function suggest(p) {
   const c = cls0(p); if (locked(p) || c === 'M') return c;
-  const g = SH[inMarket(p)]; if (L[p].sold || started(p) || (g && g.sold / g.n >= .8)) return 'M';
+  if (L[p].sold || started(p) || at80(p)) return 'M';
   return c;   // 3C and 4B lots stay put until someone colors them by hand
 }
-const now = p => { const f = (S.lots[p] || {}).flag; return f ? CLS[f.slice(0, 2)] : suggest(p); };
-function flagFor(p, c) { return cls0(p) === c && c !== 'W' ? '' : CODE[c] + '2027'; }   // a lot already at 1M, 3C or 4B keeps its flag and year
+const now = p => { const f = (S.lots[p] || {}).flag; return f && !at80(p) ? CLS[f.slice(0, 2)] : suggest(p); };
+function flagFor(p, c) { return cls0(p) === c && c !== 'W' ? L[p].flag : CODE[c] + '2027'; }   // a lot already at 1M, 3C or 4B keeps its flag and year, stored so the lot shows up as checked
+const sends = p => { const f = (S.lots[p] || {}).flag; return f && at80(p) && CLS[f.slice(0, 2)] !== 'M' ? CODE.M + '2027' : f; };   // the flag that goes to the workbook, with the 80% rule applied
 function put(p, patch) { const e = Object.assign(S.lots[p] || {}, patch, { t: Date.now() }); for (const k in e) if (e[k] === '' || e[k] == null) delete e[k]; if (Object.keys(e).length < 2) delete S.lots[p]; else S.lots[p] = e; }
 function clearStage(p) { const e = S.lots[p] || {}, f = e.flag || e.was || ''; put(p, { stage: '', built: '', vert: '', was: '', flag: f }); if (!f) delete S.ok[p]; delete S.quests[p]; }   // tapping the lit button again: back to how the lot was, its stop open again
 function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c), was: '' }); S.ok[p] = Date.now(); return true; }
@@ -242,6 +245,7 @@ const up = e => { const o = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (s
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); const w = wld(e.clientX, e.clientY); V.s = Math.max(.12, Math.min(14, V.s * Math.exp(-e.deltaY / 500))); const x = wld(e.clientX, e.clientY); V.x += w[0] - x[0]; V.y += w[1] - x[1]; follow = false; dirty = true; }, { passive: false });
 function paint(x, y) { const p = lotAt(x, y); if (!p || stroke.has(p)) return; if (!mineNow(p)) { return; } if (locked(p)) { toast(L[p].look ? 'Unplatted land: notes and photos only.' : L[p].out ? 'Outlots and tracts keep their value.' : 'The Land Team values this lot, so it stays as it is.'); return; }
+  if ('BCW'.includes(pencil) && at80(p)) { toast(`${L[p].type === 'TH' ? 'Townhomes' : L[p].type ? 'Single-family lots' : 'Lots'} in ${lbl(p)} reached 80%, so they stay at full market.`); return; }
   stroke.add(p); if (pencil === 'house') setStage(p, houseStage); else if (pencil === 'erase') { put(p, { flag: '', stage: '', built: '', vert: '', was: '' }); delete S.ok[p]; delete S.quests[p]; /* notes, photos and infrastructure stay */ } else colorLot(p, pencil); SH = share(); dirty = true; }
 let houseStage = 'foundation:10';
 const HOW = {   // the paragraph under the pencils: what the one in hand does and how to use it
@@ -250,7 +254,7 @@ const HOW = {   // the paragraph under the pencils: what the one in hand does an
   C: '<b>Cost, 3C.</b> For lots held at cost until they are ready for present worth. Tap a lot, or drag across several to color them.',
   W: '<b>Present worth, 2W.</b> For developed lots still unsold, while their type is under 80%. Tap a lot, or drag across several to color them.',
   M: '<b>Full market, 1M.</b> For lots sold or started, and every lot of a type that reached 80%. Tap a lot, or drag across several to color them.',
-  house: '<b>Construction.</b> Pick how complete above, then tap or drag across lots. Foundation or later counts as started, so the lot goes to market unless you colored it B or C.',
+  house: '<b>Construction.</b> Pick how complete above, then tap or drag across lots. Foundation or later counts as started, so the lot goes to market unless you colored it B or C. Once a type reaches 80%, all its lots go to market.',
   erase: '<b>Erase.</b> Tap or drag across lots to clear their color and construction stage, back to RW records. Notes, photos and infrastructure stay.' };
 function doUndo(quiet) { const u = undo.pop(); if (!u) return; Object.assign(S, JSON.parse(u)); changed(); if (!quiet) toast('Undone.'); }
 function changed() { SH = share(); save(); dirty = true; ui(); }
@@ -377,7 +381,7 @@ function yearUI() {   // changes only the words beside the slider, so the slider
 }
 let sig = '';
 function ui() {
-  const seen = real.filter(p => S.seen[p]).length, qs = quests(), open = qs.filter(q => !answered(q)), one = sel.size === 1 ? [...sel][0] : null, pn = `<div id="pn">${esc(D.name + (F && FIL[F].label !== D.name ? ' ' + FIL[F].label : ''))}</div>`;   // shown only while the picker is folded
+  const seen = real.filter(p => S.seen[p]).length, qs = quests(), open = qs.filter(q => !answered(q)), one = sel.size === 1 ? [...sel][0] : null, marks = real.filter(p => S.ok[p]).length, pn = `<div id="pn">${esc(D.name + (F && FIL[F].label !== D.name ? ' ' + FIL[F].label : ''))}</div>`;   // shown only while the picker is folded
   $('nm').textContent = title(); $('cov').textContent = F && FIL[F].look ? 'Look, notes and photos only' : `${seen} of ${real.length} ${D.sec ? 'parcels' : 'lots'} seen, ${open.length} stops open`; for (const b of $('fil').children) b.setAttribute('aria-pressed', b.dataset.f === F); document.body.classList.toggle('demo', demo); $('bundo').disabled = !undo.length; $('btilt').textContent = V.k < 1 ? 'Flat' : 'Tilt'; $('bphoto').textContent = air ? 'Plat' : 'Air';
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === tab);
   let h = '';
@@ -397,8 +401,8 @@ function ui() {
     ${pencil === 'house' ? levels('data-hs', houseStage) : ''}
     <p class="soft" id="how">${HOW[pencil]}</p>
     ${DICTATE ? `<label class="soft" for="say">Or say it. Tap the microphone on your keyboard.</label><textarea id="say" rows="2" placeholder="block 125, 1 to 6 framing, 7 and 9 not started"></textarea><div id="heard" class="soft"></div>` : ''}
-    <div class="row eq"><button class="btn" id="keep">Save Pencil Marks</button></div>${CONFIRM_REST ? '<div class="row eq"><button class="btn" id="agree">Records are right on the rest I saw</button></div>' : ''}`; }
-  else { const left = real.length - seen, ch = {}; for (const p of real) { const e = S.lots[p]; if (!e) continue; if (e.flag) { const k = `${L[p].flag} to ${e.flag}`; ch[k] = (ch[k] || 0) + 1; } if (e.stage) { const k = 'Construction: ' + STAGE[e.stage] + (e.built ? ` ${e.built}%` : ''); ch[k] = (ch[k] || 0) + 1; } if (e.photos) ch['Lots with photos'] = (ch['Lots with photos'] || 0) + 1; if (e.infra) { const k = `Infrastructure ${e.infra}%`; ch[k] = (ch[k] || 0) + 1; } }
+    <p id="kept">${saveFail ? 'This phone could not save. Send your work now from Wrap up.' : marks ? `<b>${marks} ${marks === 1 ? 'lot' : 'lots'} marked.</b> Saved as you go.` : 'Marks save as you go.'}</p>${CONFIRM_REST ? '<div class="row eq"><button class="btn" id="agree">Records are right on the rest I saw</button></div>' : ''}`; }
+  else { const left = real.length - seen, ch = {}; for (const p of real) { const e = S.lots[p]; if (!e) continue; const fl = sends(p); if (fl) { const k = fl === L[p].flag ? `${fl} confirmed, no change` : `${L[p].flag || 'No flag'} to ${fl}`; ch[k] = (ch[k] || 0) + 1; } if (e.stage) { const k = 'Construction: ' + STAGE[e.stage] + (e.built ? ` ${e.built}%` : ''); ch[k] = (ch[k] || 0) + 1; } if (e.note) ch['Lots with notes'] = (ch['Lots with notes'] || 0) + 1; if (e.photos) ch['Lots with photos'] = (ch['Lots with photos'] || 0) + 1; if (e.infra) { const k = `Infrastructure ${e.infra}%`; ch[k] = (ch[k] || 0) + 1; } }
     const done = real.length && !left && !open.length;
     h = (done ? `<svg id="seal" viewBox="0 0 200 200" role="img" aria-label="Field checked"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="94" stroke-width="5"/><circle cx="100" cy="100" r="68" stroke-width="2"/></g><path id="arc" d="M100 100m-76 0a76 76 0 1 1 152 0" fill="none"/><g fill="currentColor" font-family="Bahnschrift,sans-serif" font-weight="600" text-anchor="middle"><text font-size="15"><textPath href="#arc" startOffset="50%">${esc(title())}</textPath></text><text x="100" y="94" font-size="25">${demo ? 'Rehearsed' : 'Field checked'}</text><text x="100" y="118" font-size="17">${new Date().toLocaleDateString()}</text><text x="100" y="138" font-size="14">${real.length} of ${real.length} lots</text></g></svg>` : `<h2>${left ? left + ' lots not seen yet' : 'Every lot seen'}</h2><p>${open.length ? open.length + ' stops still need an answer. They are on the Plat tab.' : 'Every stop is answered.'}</p>`)
       + meters() + `<h2>What you recorded</h2>${Object.keys(ch).length ? `<table>${Object.entries(ch).map(c => `<tr><td style="width:75%">${esc(c[0])}</td><td>${c[1]} ${c[1] === 1 ? 'lot' : 'lots'}</td></tr>`).join('')}</table>` : '<p class="soft">Nothing yet. Color a lot or answer a stop and it shows here.</p>'}
@@ -419,7 +423,6 @@ $('body').addEventListener('click', e => { const t = e.target.closest('button');
   else if (d.a === 'gps') { if (demo) setDemo(false); tab = 'drive'; startDrive('gps'); } else if (d.a === 'sim') { setDemo(true); tab = 'drive'; startDrive('sim'); }
   else if (d.a === 'pause') { sim.pause = !sim.pause; ui(); } else if (d.a === 'fast') { sim.v = sim.v > 30 ? 26 : 90; ui(); } else if (d.a === 'stop') { stopDrive(); ui(); } else if (d.a === 'follow') { follow = true; ui(); } else if (d.a === 'pass') { passenger = true; ui(); }
   else if (t.id === 'cambtn') snap(one); else if (t.id === 'lotseen') { remember(); S.seen[one] = Date.now(); changed(); toast('Marked seen.'); }
-  else if (t.id === 'keep') { save(); const n = real.filter(p => S.ok[p]).length; if (!saveFail) toast(n ? `Saved. ${n} ${n === 1 ? 'lot' : 'lots'} marked in ${title()}${demo ? ' (rehearsal)' : ''}.` : 'No pencil marks here yet.'); }
   else if (t.id === 'agree') { remember(); let n = 0; for (const p of real) if (S.seen[p] && !S.ok[p] && !locked(p) && cls0(p) + suggest(p) && !quests().some(q => q.lots.includes(p) && !answered(q))) { const c = suggest(p); if (!CODE[c]) continue; colorLot(p, c); n++; } changed(); toast(n ? `${n} lots confirmed.` : 'No unconfirmed lots that you have driven past.'); }
   else if (t.id === 'apply') { const r = parse($('say').value, lastBlock()); remember(); for (const p in r.out) 'BCWM'.includes(r.out[p]) ? colorLot(p, r.out[p]) : setStage(p, r.out[p]); preview = null; $('say').value = ''; $('say').blur(); $('body')._h = ''; changed(); toast(Object.keys(r.out).length + ' lots updated.'); }
   else if (t.id === 'send') send(); else if (t.id === 'wipe') { if (confirm(demo ? 'Clear this rehearsal?' : 'Clear everything you recorded for every filing of ' + D.name + ' on this phone?')) { S = fresh(); undo = []; me = null; Q = null; changed(); } } });
@@ -440,7 +443,7 @@ function setDemo(on) { stopDrive(); save(); demo = on; load(); if (on) S = fresh
 $('xdemo').onclick = () => { setDemo(false); go('plat'); }; $('bfit').onclick = () => { follow = false; fit(); }; $('btilt').onclick = () => { V.k = V.k < 1 ? 1 : .6; ui(); }; $('bphoto').onclick = () => { air = !air; ui(); }; $('bundo').onclick = () => doUndo();
 /* ---------- hand-off: the same edits file sync_edits.ps1 already reads ---------- */
 async function pack() {
-  const subs = {}, of = id => subs[id] = subs[id] || {}; for (const p in S.lots) of(L[p].sub)[p] = S.lots[p];
+  const subs = {}, of = id => subs[id] = subs[id] || {}; for (const p in S.lots) of(L[p].sub)[p] = S.lots[p].flag ? { ...S.lots[p], flag: sends(p) } : S.lots[p];
   const inv = {}; for (const b in S.blocks) if (S.blocks[b].length) { const p = lotsAll.find(p => blockOf(p) === b); (inv[L[p].f] = inv[L[p].f] || []).push(bl(b) + ': ' + S.blocks[b].join(', ').toLowerCase()); }
   for (const f of D.filings) { const txt = [S.sub[f.id], ...(inv[f.id] || [])].filter(Boolean).join('\n'); if (txt) of(f.id === 'land' ? L[ids.find(p => L[p].look)].sub : D.sec ? L[lotsAll[0]].sub : f.id)._sub = { note: txt, at: new Date().toISOString(), t: Date.now() }; }
   for (const id in subs) subs[id]._meta = { sub: id, savedAt: new Date().toISOString() };
