@@ -12,7 +12,7 @@ button,label.add { font:600 17px/1.2 system-ui,sans-serif; border:0; cursor:poin
 label.add { display:block; background:#D81B70; color:#fff; text-align:center; padding:17px; border-radius:3px; } input { position:absolute; opacity:0; width:1px; height:1px; }
 :focus-visible, input:focus-visible + label { outline:3px solid #1D2C3A; outline-offset:2px; } #msg { color:#1D2C3A; font-weight:600; min-height:1.5em; }
 </style></head><body><main>
-<h1>Living Plat</h1><p id="about"></p><ul id="list"></ul>
+<h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
 <input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat from this phone</label><p id="msg" role="status" style="margin-top:14px"></p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
@@ -20,7 +20,7 @@ label.add { display:block; background:#D81B70; color:#fff; text-align:center; pa
 const $ = i => document.getElementById(i), say = t => $('msg').textContent = t;
 const db = new Promise((ok, no) => { const q = indexedDB.open('livingplat-plats', 1); q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
 const tx = async (m, f) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
-async function show() { const a = await tx('readonly', s => s.getAll()); $('about').textContent = a.length ? 'Tap a plat to open it. They work without a signal.' : 'Add the plat files from your Downloads folder. They stay on this device.';
+async function show() { const a = await tx('readonly', s => s.getAll()); $('about').hidden = a.length > 0; $('about').textContent = 'Add the plat files from your Downloads folder. They stay on this device.';
   $('list').replaceChildren(...a.sort((x, y) => x.name.localeCompare(y.name)).map(p => { const li = document.createElement('li'), l = document.createElement('a'), s = document.createElement('small'), b = document.createElement('button');
     l.href = '#' + encodeURIComponent(p.id); l.textContent = p.name; s.textContent = `${p.id}, added ${new Date(p.at).toLocaleDateString()}`; l.append(s); b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + p.name);
     b.onclick = async () => { if (b.dataset.sure) { await tx('readwrite', s => s.delete(p.id)); say(p.name + ' removed. Your marks are kept if you add it again.'); show(); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }; li.append(l, b); return li; })); }
