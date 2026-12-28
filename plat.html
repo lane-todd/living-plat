@@ -105,12 +105,13 @@ function suggest(p) {
 const now = p => { const f = (S.lots[p] || {}).flag; return f ? CLS[f.slice(0, 2)] : suggest(p); };
 function flagFor(p, c) { return cls0(p) === c && c !== 'W' ? '' : CODE[c] + '2027'; }   // a lot already at 1M, 3C or 4B keeps its flag and year
 function put(p, patch) { const e = Object.assign(S.lots[p] || {}, patch, { t: Date.now() }); for (const k in e) if (e[k] === '' || e[k] == null) delete e[k]; if (Object.keys(e).length < 2) delete S.lots[p]; else S.lots[p] = e; }
-function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c) }); S.ok[p] = Date.now(); return true; }
+function clearStage(p) { const e = S.lots[p] || {}, f = e.flag || e.was || ''; put(p, { stage: '', built: '', vert: '', was: '', flag: f }); if (!f) delete S.ok[p]; delete S.quests[p]; }   // tapping the lit button again: back to how the lot was, its stop open again
+function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c), was: '' }); S.ok[p] = Date.now(); return true; }
 const STAGE = { none: 'not started', foundation: 'foundation', framing: 'framing', finished: 'finished' };
 const LEVEL = [['', 'none', 'Not started', 'foundation:10', 'Foundation 10%'], ['Framing', 'framing:25', '25%', 'framing:50', '50%', 'framing:75', '75%'], ['Finished', 'finished:99', '99%', 'finished:100', '100%']];
 const levelOf = e => !e || !e.stage ? '' : e.stage === 'none' ? 'none' : e.stage + ':' + (e.built || { foundation: 10, finished: 100 }[e.stage] || '');
 const levels = (attr, cur) => LEVEL.map(([name, ...o]) => `<div class="lev">${name ? `<span>${name}</span>` : ''}${o.map((v, i) => i % 2 ? '' : `<button class="btn ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" aria-label="${name} ${o[i + 1]}" ${attr}="${v}">${o[i + 1]}</button>`).join('')}</div>`).join('');
-function setStage(p, v) { if (locked(p)) return false; const [s, n] = v.split(':'); const f = (S.lots[p] || {}).flag; put(p, { stage: s, built: +n || { foundation: 10, finished: 100 }[s] || '', vert: s !== 'none', flag: s !== 'none' && /^2W/.test(f || '') ? '' : f }); /* a started lot counts as sold, so an earlier present worth color no longer stands */ S.ok[p] = Date.now(); quests().forEach(q => { if (q.kind !== 'ground' && q.lots[0] === p) S.quests[q.id] = s; }); return true; }
+function setStage(p, v) { if (locked(p)) return false; const [s, n] = v.split(':'); const f = (S.lots[p] || {}).flag; put(p, { stage: s, built: +n || { foundation: 10, finished: 100 }[s] || '', vert: s !== 'none', flag: s !== 'none' && /^2W/.test(f || '') ? '' : f, was: s !== 'none' && /^2W/.test(f || '') ? f : (S.lots[p] || {}).was }); /* a started lot counts as sold, so an earlier present worth color no longer stands */ S.ok[p] = Date.now(); quests().forEach(q => { if (q.kind !== 'ground' && q.lots[0] === p) S.quests[q.id] = s; }); return true; }
 
 /* ---------- stops: places where the records leave a question ---------- */
 let Q = null;
@@ -233,7 +234,7 @@ const up = e => { const o = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (s
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); const w = wld(e.clientX, e.clientY); V.s = Math.max(.12, Math.min(14, V.s * Math.exp(-e.deltaY / 500))); const x = wld(e.clientX, e.clientY); V.x += w[0] - x[0]; V.y += w[1] - x[1]; follow = false; dirty = true; }, { passive: false });
 function paint(x, y) { const p = lotAt(x, y); if (!p || stroke.has(p)) return; if (!mineNow(p)) { return; } if (locked(p)) { toast(L[p].look ? 'Unplatted land: notes and photos only.' : L[p].out ? 'Outlots and tracts keep their value.' : 'The Land Team values this lot, so it stays as it is.'); return; }
-  stroke.add(p); if (pencil === 'house') setStage(p, houseStage); else if (pencil === 'erase') { put(p, { flag: '', stage: '', built: '', vert: '' }); delete S.ok[p]; delete S.quests[p]; /* notes, photos and infrastructure stay */ } else colorLot(p, pencil); SH = share(); dirty = true; }
+  stroke.add(p); if (pencil === 'house') setStage(p, houseStage); else if (pencil === 'erase') { put(p, { flag: '', stage: '', built: '', vert: '', was: '' }); delete S.ok[p]; delete S.quests[p]; /* notes, photos and infrastructure stay */ } else colorLot(p, pencil); SH = share(); dirty = true; }
 let houseStage = 'foundation:10';
 const HOW = {   // the paragraph under the pencils: what the one in hand does and how to use it
   look: '<b>Look around.</b> Tap a lot to open its record. Drag to move the map. Cross-hatch pattern = RW records; Solid fill = your pencil.',
@@ -376,7 +377,7 @@ async function thumbs(p) { try { const a = (await photos()).filter(x => x.pn ===
 $('body').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset, one = card ? card.lots[0] : [...sel][0];
   if (d.seen) { remember(); real.filter(p => blockOf(p) === d.seen).forEach(p => S.seen[p] = S.seen[p] || Date.now()); changed(); toast('Block marked seen.'); return; }
   if (d.q) { const q = quests()[d.q]; V.x = q.c[0]; V.y = q.c[1]; V.s = 4; tab = 'color'; pencil = 'look'; sel = new Set(q.lots); ui(); anchor(); }
-  else if (d.s) { remember(); setStage(one, d.s); if (card) { card = null; sel.clear(); } changed(); }
+  else if (d.s) { remember(); if (levelOf(S.lots[one]) === d.s) { clearStage(one); changed(); return; } setStage(one, d.s); if (card) { card = null; sel.clear(); } changed(); }
   else if (d.g) { remember(); const b = d.b, it = S.blocks[b] || [], n = it.includes(d.g) ? it.filter(x => x !== d.g) : it.concat(d.g); S.blocks[b] = n; for (const p of real) if (blockOf(p) === b && !locked(p)) put(p, { infra: pct(n) }); if (n.length) S.quests['g' + b] = 'seen'; else delete S.quests['g' + b]; changed(); }
   else if (d.p) { pencil = d.p; sel.clear(); $('body')._h = ''; ui(); } else if (d.hs) { houseStage = d.hs; ui(); }
   else if (d.a === 'done') { S.quests[card.id] = 'seen'; card = null; sel.clear(); changed(); } else if (d.a === 'later') { card = null; sel.clear(); ui(); }
