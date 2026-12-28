@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#1D2C3A">
+<title>Living Plat</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<style>
+* { box-sizing:border-box; } body { margin:0; background:#E3EAE9; color:#1D2C3A; font:17px/1.45 system-ui,sans-serif; }
+main { max-width:560px; margin:0 auto; padding:32px 18px; } h1 { font:600 40px/1 Bahnschrift,"Roboto Condensed",sans-serif-condensed,sans-serif; margin:0 0 8px; }
+p { margin:0 0 18px; color:#546473; } ul { list-style:none; margin:0 0 20px; padding:0; } li { display:flex; margin-bottom:8px; background:#FBFDFC; border:1.5px solid #1D2C3A; }
+li a { flex:1; padding:14px; color:inherit; text-decoration:none; font-weight:600; font-size:19px; } li small { display:block; font-weight:400; font-size:14px; color:#546473; }
+button,label.add { font:600 17px/1.2 system-ui,sans-serif; border:0; cursor:pointer; } li button { background:none; padding:0 16px; color:#546473; min-width:48px; }
+label.add { display:block; background:#D81B70; color:#fff; text-align:center; padding:17px; border-radius:3px; } input { position:absolute; opacity:0; width:1px; height:1px; }
+:focus-visible, input:focus-visible + label { outline:3px solid #1D2C3A; outline-offset:2px; } #msg { color:#1D2C3A; font-weight:600; min-height:1.5em; }
+</style></head><body><main>
+<h1>Living Plat</h1><p id="about"></p><ul id="list"></ul>
+<input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat from this phone</label><p id="msg" role="status" style="margin-top:14px"></p>
+</main><script>
+{ // its own block, so its names never clash with the plat written over it
+// This page holds no parcel records. Plats are added from the device and stay in its own storage; the policy above stops the page from sending anything elsewhere.
+const $ = i => document.getElementById(i), say = t => $('msg').textContent = t;
+const db = new Promise((ok, no) => { const q = indexedDB.open('livingplat-plats', 1); q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const tx = async (m, f) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+async function show() { const a = await tx('readonly', s => s.getAll()); $('about').textContent = a.length ? 'Tap a plat to open it. They work without a signal.' : 'Add the plat files from your Downloads folder. They stay on this device.';
+  $('list').replaceChildren(...a.sort((x, y) => x.name.localeCompare(y.name)).map(p => { const li = document.createElement('li'), l = document.createElement('a'), s = document.createElement('small'), b = document.createElement('button');
+    l.href = '#' + encodeURIComponent(p.id); l.textContent = p.name; s.textContent = `${p.id}, added ${new Date(p.at).toLocaleDateString()}`; l.append(s); b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + p.name);
+    b.onclick = async () => { if (b.dataset.sure) { await tx('readwrite', s => s.delete(p.id)); say(p.name + ' removed. Your marks are kept if you add it again.'); show(); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }; li.append(l, b); return li; })); }
+$('f').onchange = async e => { const ok = [], bad = []; for (const f of e.target.files) try { const t = await f.text(), a = t.indexOf('const D = '), b = a < 0 ? -1 : a + t.slice(a).search(/;\r?\n/); if (b < a || a < 0) throw 0; const D = JSON.parse(t.slice(a + 10, b)); if (!D.sub || !D.filings) throw 0;
+    await tx('readwrite', s => s.put({ id: String(D.sub), name: String(D.name), at: Date.now(), D })); ok.push(D.name); } catch (x) { bad.push(f.name); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); e.target.value = ''; say([ok.length ? 'Added ' + ok.join(', ') + '.' : '', bad.length ? 'Not a Living Plat file: ' + bad.join(', ') + '.' : ''].join(' ')); show(); };
+async function open_(id) { const p = await tx('readonly', s => s.get(id)); if (!p) { history.replaceState(null, '', location.pathname); return show(); }
+  const t = await (await fetch('plat.html')).text(), [h, z] = t.split('/*DATA*/');
+  document.open(); document.write(h + JSON.stringify(p.D).replace(/</g, '\\u003c') + z.replace('</body>', '<script>addEventListener("hashchange", () => location.reload());<\/script></body>')); document.close(); }
+addEventListener('hashchange', () => location.reload());
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const want = decodeURIComponent(location.hash.slice(1)); (want ? open_(want) : show()).catch(() => say('This browser would not open its storage. Check that you are not in a private tab.'));
+}
+</script></body></html>

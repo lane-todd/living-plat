@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Living Plat</title>
+<style>
+:root { --mylar:#E6ECEB; --sheet:#F7FAF9; --ink:#1D2C3A; --soft:#546473; --line:#B9C6C8; --tape:#D81B70; --M:#2B6FB8; --W:#E08A1E; --C:#8453B5; --B:#8A7143;
+  --hand:"Bahnschrift","DIN Alternate","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+* { box-sizing:border-box; } html,body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:var(--mylar); color:var(--ink); font:16px/1.4 "Segoe UI",Roboto,system-ui,sans-serif; }
+canvas#c { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+button,input,textarea { font:inherit; color:inherit; } button { cursor:pointer; }
+button:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px solid var(--tape); outline-offset:2px; }
+#top { position:fixed; left:0; right:0; top:0; display:flex; align-items:flex-start; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events:none; }
+#title { min-width:0; background:var(--sheet); border:1.5px solid var(--ink); padding:6px 12px 7px; pointer-events:auto; }
+#title b { display:block; font:600 19px/1.15 var(--hand); } #title span { font-size:13px; color:var(--soft); }
+#fil { display:flex; gap:4px; overflow-x:auto; margin:6px -4px 0; padding:3px 4px; scrollbar-width:none; } #fil button { flex:none; min-height:42px; padding:4px 12px; border:1.5px solid var(--line); background:#fff; font:600 16px var(--hand); } #fil button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+#mapbtns { margin-left:auto; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
+#mapbtns button { width:46px; height:46px; border:1.5px solid var(--ink); background:var(--sheet); font:600 14px var(--hand); padding:0; }
+#mapbtns button:disabled { opacity:.4; }
+#title,#fil { touch-action:pan-x; } #tray,#tray * { touch-action:pan-y; }
+#tray { position:fixed; left:0; right:0; bottom:0; background:var(--sheet); border-top:2px solid var(--ink); max-height:56%; display:flex; flex-direction:column; }
+#body { overflow-y:auto; padding:12px 14px 10px; min-height:0; }
+#tabs { display:flex; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); flex:none; }
+#tabs button { flex:1; border:0; background:none; min-height:52px; font:600 16px var(--hand); color:var(--soft); border-top:4px solid transparent; }
+#tabs button[aria-selected=true] { color:var(--ink); border-top-color:var(--tape); }
+@media (min-width:860px) { #tray { left:16px; right:auto; bottom:16px; width:400px; border:2px solid var(--ink); max-height:calc(100% - var(--head,130px) - 28px); } }
+h2 { font:600 20px/1.2 var(--hand); margin:0 0 4px; } p { margin:0 0 10px; } .soft { color:var(--soft); font-size:14px; }
+.btn { min-height:46px; padding:8px 14px; border:1.5px solid var(--ink); background:#fff; font-weight:600; border-radius:3px; }
+.btn.go { background:var(--tape); border-color:var(--tape); color:#fff; } .btn.on { background:var(--ink); color:#fff; } .btn:disabled { opacity:.45; }
+.row { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; } .row.eq > * { flex:1; } .row.four { display:grid; grid-template-columns:1fr 1fr; }
+.list { list-style:none; margin:0; padding:0; } .list li { border-top:1px solid var(--line); } .list button { width:100%; text-align:left; background:none; border:0; padding:9px 0; min-height:46px; display:flex; gap:10px; align-items:center; }
+.dot { width:14px; height:14px; border-radius:50%; border:2.5px solid var(--tape); flex:none; } .dot.done { background:var(--tape); }
+.list small { color:var(--soft); display:block; font-size:14px; }
+#pencils { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; align-items:end; height:82px; overflow:hidden; margin-bottom:6px; }
+#pencils button { height:64px; border:0; padding:20px 0 0; color:#fff; font:600 17px/1 var(--hand); position:relative; background:var(--p); clip-path:polygon(50% 0,100% 26%,100% 100%,0 100%,0 26%); align-self:end; }
+#how { min-height:64px; } #how b { color:var(--ink,#1D2C3A); }
+#pencils button small { display:block; font:600 12px/1.1 var(--hand); margin-top:4px; } #pencils button[aria-pressed=true] { height:82px; }
+.meter { margin:8px 0 12px; } .meter .bar { height:16px; border:1.5px solid var(--ink); background:#fff; position:relative; } .meter .fill { height:100%; background:var(--M); }
+.meter .eighty { position:absolute; left:80%; top:-5px; bottom:-5px; width:0; border-left:2.5px solid var(--tape); }
+.meter div.t { display:flex; justify-content:space-between; font-size:14px; }
+input[type=range] { width:100%; accent-color:var(--tape); height:34px; } #yr { font:600 44px/1 var(--hand); min-width:92px; } #ysum { min-height:40px; } #today { transition:opacity .15s; } #today.past { opacity:.35; }
+textarea,input[type=text] { width:100%; border:1.5px solid var(--ink); background:#fff; padding:9px 10px; border-radius:3px; }
+table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px 0; border-top:1px solid var(--line); vertical-align:top; } td:first-child { color:var(--soft); width:38%; }
+#hud { font:600 40px/1 var(--hand); } #hud small { font-size:18px; color:var(--soft); }
+#demo { display:none; position:fixed; top:calc(132px + env(safe-area-inset-top)); left:12px; max-width:calc(100% - 84px); background:var(--ink); color:#fff; padding:5px 10px; font-size:14px; } body.demo #demo { display:block; }
+#demo button { background:none; border:0; color:#fff; text-decoration:underline; padding:4px; }
+#toast { position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
+.thumbs { display:flex; gap:6px; flex-wrap:wrap; } .thumbs img { height:72px; border:1px solid var(--ink); }
+#seal { display:block; margin:4px auto 10px; width:190px; height:190px; color:var(--tape); transform:rotate(-9deg); animation:press .45s cubic-bezier(.2,1.4,.5,1); }
+@keyframes press { from { transform:rotate(-2deg) scale(1.9); opacity:0; } } @media (prefers-reduced-motion:reduce) { #seal { animation:none; } }
+</style></head><body>
+<canvas id="c" aria-label="Map of the subdivision"></canvas>
+<div id="top"><div id="title"><b id="nm"></b><span id="cov"></span><div id="fil" role="group" aria-label="Filing"></div></div>
+<div id="mapbtns"><button id="bfit" title="Show the whole filing">Fit</button><button id="btilt" title="Tilt the map">Tilt</button><button id="bphoto" title="Show the aerial photo">Air</button><button id="bundo" title="Undo the last change" disabled>Undo</button></div></div>
+<div id="demo">Rehearsal: kept apart from real field work <button id="xdemo">Leave rehearsal</button></div>
+<div id="toast" role="status"></div>
+<div id="tray"><div id="body"></div><div id="tabs" role="tablist"></div></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<script>
+const D = /*DATA*/;
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = v => v === '' || v == null ? '' : '$' + Math.round(+v).toLocaleString();
+const day = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return +m + '/' + +d + '/' + y; };
+const COL = { M: '#2B6FB8', W: '#E08A1E', C: '#8453B5', B: '#8A7143', A: '#7C8A55', L: '#3C8C84', X: '#A9B4B5' };
+const NAME = { M: 'market', W: 'present worth', C: 'cost', B: 'raw or ag', A: 'agricultural', L: 'Land Team', X: 'outlot' };
+const CODE = { M: '1M', W: '2W', C: '3C', B: '4B' }, CLS = { '1M': 'M', '2W': 'W', '3C': 'C', '4B': 'B', '6A': 'A' };
+const L = D.lots, ids = Object.keys(L).sort(), lotsAll = ids.filter(p => !L[p].out && !L[p].look), blockOf = p => p.slice(0, 7), lotNo = p => +p.slice(-3), bl = b => 'Block ' + b.slice(-3);
+const lotName = p => bl(blockOf(p)) + ', lot ' + lotNo(p);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/* ---------- filings: one is active, or all of them ---------- */
+let F = '', real = lotsAll, ROUTE = D.route; const FIL = {}; for (const f of D.filings) FIL[f.id] = f;
+const lbl = p => FIL[L[p].f].label, mineNow = p => !F || L[p].f === F, act = () => F ? FIL[F] : null, title = () => F ? (FIL[F].look || D.sec ? FIL[F].name : D.name + ', ' + FIL[F].label) : D.name;
+function setF(id) { F = FIL[id] ? id : ''; real = F ? lotsAll.filter(p => L[p].f === F) : lotsAll; ROUTE = F ? FIL[F].route : D.route; Q = null; }
+
+/* ---------- saved work: the rehearsal has its own store, so it can never mix with real field work ---------- */
+let demo = false, S, undo = [];
+const key = () => 'livingplat-' + D.sub + (demo ? '-rehearsal' : '');
+const fresh = () => ({ lots: {}, seen: {}, ok: {}, trail: [], blocks: {}, quests: {}, sub: {} });
+function load() { try { let raw = localStorage.getItem(key()), from = D.filings[0].id; if (!raw && !demo) for (const f of D.filings) if (!raw && (raw = localStorage.getItem('livingplat-' + f.id))) from = f.id;   // work saved by the first, one-filing version carries over
+    S = Object.assign(fresh(), JSON.parse(raw || '{}')); for (const k of ['lots', 'seen', 'ok']) for (const p in S[k]) if (!L[p]) delete S[k][p]; if (typeof S.sub === 'string') { const o = S.sub; S.sub = {}; if (o) S.sub[from] = o; } } catch (e) { S = fresh(); } undo = []; }
+let saveFail = false;
+function save() { try { localStorage.setItem(key(), JSON.stringify(S)); saveFail = false; } catch (e) { if (!saveFail) toast('This phone could not save. Send your work now from Wrap up.'); saveFail = true; } }
+const remember = () => { undo.push(JSON.stringify({ lots: S.lots, ok: S.ok, blocks: S.blocks, quests: S.quests })); if (undo.length > 40) undo.shift(); };
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 3600); }
+
+/* ---------- rules: what the records say, and what the field changes ---------- */
+const cls0 = p => L[p].look ? '' : L[p].out ? 'X' : L[p].lt ? 'L' : CLS[L[p].flag.slice(0, 2)] || '';
+const started = p => !!(S.lots[p] || {}).vert;
+const locked = p => !L[p] || L[p].out || L[p].lt || L[p].look, inMarket = p => L[p].f + '|' + (L[p].type || 'Lots');
+function share() {   // sold or started, by filing and dwelling type: every filing is counted on its own
+  const t = {}; if (D.sec) return t; for (const p of lotsAll) { const k = inMarket(p), g = t[k] = t[k] || { n: 0, sold: 0 }; g.n++; if (L[p].sold || L[p].lt || started(p)) g.sold++; } return t;
+}
+let SH = {};
+function suggest(p) {
+  const c = cls0(p); if (locked(p) || c === 'M') return c;
+  const g = SH[inMarket(p)]; if (L[p].sold || started(p) || (g && g.sold / g.n >= .8)) return 'M';
+  return c;   // 3C and 4B lots stay put until someone colors them by hand
+}
+const now = p => { const f = (S.lots[p] || {}).flag; return f ? CLS[f.slice(0, 2)] : suggest(p); };
+function flagFor(p, c) { return cls0(p) === c && c !== 'W' ? '' : CODE[c] + '2027'; }   // a lot already at 1M, 3C or 4B keeps its flag and year
+function put(p, patch) { const e = Object.assign(S.lots[p] || {}, patch, { t: Date.now() }); for (const k in e) if (e[k] === '' || e[k] == null) delete e[k]; if (Object.keys(e).length < 2) delete S.lots[p]; else S.lots[p] = e; }
+function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c) }); S.ok[p] = Date.now(); return true; }
+const STAGE = { none: 'not started', foundation: 'foundation', framing: 'framing', finished: 'finished' };
+function setStage(p, s) { if (locked(p)) return false; const f = (S.lots[p] || {}).flag; put(p, { stage: s, vert: s !== 'none', flag: s !== 'none' && /^2W/.test(f || '') ? '' : f }); /* a started lot counts as sold, so an earlier present worth color no longer stands */ S.ok[p] = Date.now(); quests().forEach(q => { if (q.kind !== 'ground' && q.lots[0] === p) S.quests[q.id] = s; }); return true; }
+
+/* ---------- stops: places where the records leave a question ---------- */
+let Q = null;
+function quests() {
+  if (Q) return Q; Q = [];
+  for (const p of real) { const l = L[p];
+    if (l.stop) Q.push({ id: p, kind: 'permit', lots: [p], c: l.c, title: lotName(p), why: l.stop === 'permit' ? `Permit ${day(l.permit)}, no building on record. Has construction started?` : `Sold to an individual ${day(l.sale)}, no building on record. Has construction started?` });
+    else if (l.b && l.b.pct < 100 && !l.lt) Q.push({ id: p, kind: 'build', lots: [p], c: l.c, title: lotName(p), why: `Records say ${l.b.pct}% complete. How far along is it?` }); }
+  const held = {}; if (!D.sec) for (const p of real) if ('CB'.includes(cls0(p) || '-') && !L[p].sold) (held[blockOf(p)] = held[blockOf(p)] || []).push(p);
+  for (const b in held) { const a = held[b]; Q.push({ id: 'g' + b, kind: 'ground', block: b, lots: a, c: L[a[a.length >> 1]].c, title: bl(b), why: `${a.length} ${L[a[0]].type === 'TH' ? 'townhome ' : ''}lots held at ${NAME[cls0(a[0])]}. What is in the ground?` }); }
+  let at = 0; const cum = ROUTE.map((q, i) => i ? at += dist(q, ROUTE[i - 1]) : 0);
+  for (const q of Q) { let bd = 1e9; q.at = q.at || 0; ROUTE.forEach((r, i) => { const d = dist(r, q.c); if (d < bd - 1) { bd = d; q.at = cum[i]; q.off = d; } }); }
+  return Q.sort((a, b) => a.at - b.at);
+}
+const answered = q => S.quests[q.id] != null;
+
+/* ---------- map ---------- */
+const cv = $('c'), g = cv.getContext('2d'), paper = document.createElement('canvas'), pg = paper.getContext('2d');
+let W, H, dpr, V = { x: 0, y: 0, s: 1, r: 0, k: 1 }, ax = 0, ay = 0, dirty = true, air = false, tab = 'plat', year = null, sel = new Set(), pencil = 'look', me = null, preview = null;
+const path = r => { const p = new Path2D(); r.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); return p; };
+for (const p of ids) L[p].p = path(L[p].g); for (const p in D.near) D.near[p].p = path(D.near[p].g);
+// how close the car must be for a lot to count as seen: 36 m, or for a lot set back from the street, the closest the planned drive gets to it
+const segd = (p, a, b) => { const l = dist(a, b) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l)); return dist(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); };
+// (never more than 75 m: a lot farther from any street on the county map has to be marked by hand)
+for (const p of ids) { const l = L[p]; let m = l.road ?? 1e9; if (m < 67) { const w = FIL[l.f].route; m = 1e9; for (const v of l.g) for (let i = 1; i < w.length; i++) m = Math.min(m, segd(v, w[i - 1], w[i])); } l.reach = m + 8 > 75 ? 36 : Math.max(36, m + 8); l.rad = Math.max(...l.g.map(q => dist(q, l.c))); }
+const edgeD = (l, p) => { let m = 1e9; for (let i = 0; i < l.g.length; i++) m = Math.min(m, segd(p, l.g[i], l.g[(i + 1) % l.g.length])); return m; };
+// places a street name could go: a quarter, half and three quarters of the way along each piece, longest and straightest first
+const ROADS = []; for (const t of D.streets) { if (!t.n) continue; t.n = t.n.replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, a, b) => a + b.toLowerCase()); const len = t.p.reduce((v, q, i) => i ? v + dist(q, t.p[i - 1]) : 0, 0);
+  const at = d => { for (let i = 1; i < t.p.length; i++) { const k = dist(t.p[i], t.p[i - 1]); if (d <= k && k) return [t.p[i - 1][0] + (t.p[i][0] - t.p[i - 1][0]) * d / k, t.p[i - 1][1] + (t.p[i][1] - t.p[i - 1][1]) * d / k]; d -= k; } return t.p[t.p.length - 1]; };
+  for (const k of [.5, .25, .75]) { const h = Math.min(20, len * .24), a = at(len * k - h), b = at(len * k + h); ROADS.push({ n: t.n, len, m: at(len * k), a, b, rank: len * (dist(a, b) / (2 * h || 1)) * (k === .5 ? 1 : .8) }); } }
+ROADS.sort((a, b) => b.rank - a.rank);
+const boxOf = a => a.reduce((b, p) => { for (const q of L[p].g) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; }, [1e9, 1e9, -1e9, -1e9]);
+function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; for (const c of [cv, paper]) { c.width = W * dpr; c.height = H * dpr; } anchor(); }
+function anchor() { document.documentElement.style.setProperty('--head', $('title').getBoundingClientRect().bottom + 'px'); const t = $('tray').getBoundingClientRect(), wide = W >= 860; ax = wide ? (W + 416) / 2 : W / 2; ay = wide ? H / 2 : (128 + t.top) / 2; dirty = true; }
+function fit() { const box = boxOf(F ? ids.filter(p => L[p].f === F) : ids.filter(p => !L[p].look)), t = $('tray').getBoundingClientRect(), wide = W >= 860, w = wide ? W - 470 : W - 24, h = wide ? H - 60 : t.top - 150; V.x = (box[0] + box[2]) / 2; V.y = (box[1] + box[3]) / 2; V.r = 0; V.s = Math.max(.15, Math.min(w / (box[2] - box[0]), h / ((box[3] - box[1]) * V.k))); dirty = true; }
+const scr = (x, y, z = 0) => { const c = Math.cos(V.r), n = Math.sin(V.r), dx = x - V.x, dy = y - V.y; return [ax + V.s * (c * dx - n * dy), ay + V.s * V.k * (n * dx + c * dy) - z * V.s * Math.sqrt(1 - V.k * V.k)]; };
+const wld = (sx, sy) => { const c = Math.cos(V.r), n = Math.sin(V.r), a = (sx - ax) / V.s, b = (sy - ay) / (V.s * V.k); return [V.x + c * a + n * b, V.y - n * a + c * b]; };
+const ground = q => { const c = Math.cos(V.r) * V.s, n = Math.sin(V.r) * V.s, k = V.k; q.setTransform(dpr * c, dpr * n * k, -dpr * n, dpr * c * k, dpr * (ax - c * V.x + n * V.y), dpr * (ay - k * (n * V.x + c * V.y))); };
+const flat = q => q.setTransform(dpr, 0, 0, dpr, 0, 0);
+const vis = (c, m = 60) => { const s = scr(c[0], c[1]); return s[0] > -m && s[0] < W + m && s[1] > -m && s[1] < H + m; };
+const inside = (pt, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > pt[1]) !== (r[j][1] > pt[1]) && pt[0] < (r[j][0] - r[i][0]) * (pt[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+const lotAt = (sx, sy) => { const w = wld(sx, sy); return ids.find(p => dist(L[p].c, w) < 400 && inside(w, L[p].g)); };
+
+const MID = {}, pat = {}; function hatch(c) {   // colored-pencil strokes
+  if (!pat[c]) { const k = document.createElement('canvas'); k.width = k.height = 48; const q = k.getContext('2d'); q.strokeStyle = COL[c]; q.lineCap = 'round';
+    for (let i = -48; i < 60; i += 6) { q.globalAlpha = .45 + .4 * Math.abs(Math.sin(i * 7)); q.lineWidth = 1.7 + Math.abs(Math.sin(i * 3)) * 1.3; q.beginPath(); q.moveTo(i, 50); q.lineTo(i + 52, -2); q.stroke(); } pat[c] = g.createPattern(k, 'repeat'); }
+  pat[c].setTransform(new DOMMatrix().scale(Math.pow(2, Math.round(Math.log2(.7 / V.s))))); return pat[c];
+}
+const imgs = new Map(); function tile(t) { let i = imgs.get(t); if (!i) { i = new Image(); i.onload = () => dirty = true; i.src = 'data:image/jpeg;base64,' + t.d; imgs.set(t, i); } return i; }
+// a house symbol sized to its lot, lined up with the lot's longest side
+for (const p of lotsAll) { const l = L[p]; let m = 0, u = [1, 0]; l.g.forEach((a, i) => { const b = l.g[(i + 1) % l.g.length], d = dist(a, b); if (d > m) { m = d; u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; } });
+  const v = [-u[1], u[0]], a = l.g.map(q => (q[0] - l.c[0]) * u[0] + (q[1] - l.c[1]) * u[1]), b = l.g.map(q => (q[0] - l.c[0]) * v[0] + (q[1] - l.c[1]) * v[1]);
+  const e = (Math.max(...a) - Math.min(...a)) * .24, f = (Math.max(...b) - Math.min(...b)) * .34; l.house = [[-e, -f], [e, -f], [e, f], [-e, f]].map(q => [l.c[0] + u[0] * q[0] + v[0] * q[1], l.c[1] + u[1] * q[0] + v[1] * q[1]]); l.ridge = [[-e * .55, 0], [e * .55, 0]].map(q => [l.c[0] + u[0] * q[0], l.c[1] + u[1] * q[0]]); }
+function poly(a, fill, line) { g.beginPath(); a.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = 1; g.stroke(); } }
+function house(l, st) {
+  const f = l.house, z = st === 'foundation' ? .7 : 5, base = f.map(q => scr(q[0], q[1])), topp = f.map(q => scr(q[0], q[1], z)), ink = '#1D2C3A';
+  if (st === 'foundation') { poly(base, '#8d9a9c', ink); poly(topp, '#cfd8d9', ink); return; }
+  const w = [0, 1, 2, 3].map(i => [base[i], base[(i + 1) % 4], topp[(i + 1) % 4], topp[i]]).sort((a, b) => a[0][1] + a[1][1] - b[0][1] - b[1][1]);
+  const r = l.ridge.map(q => scr(q[0], q[1], 8.5)), fr = st === 'framing';
+  for (const q of w) poly(q, fr ? null : '#fff', fr ? '#A8641A' : ink);
+  const roof = [[topp[0], topp[1], r[1], r[0]], [topp[2], topp[3], r[0], r[1]], [topp[1], topp[2], r[1]], [topp[3], topp[0], r[0]]].sort((a, b) => a.reduce((s, q) => s + q[1], 0) / a.length - b.reduce((s, q) => s + q[1], 0) / b.length);
+  roof.forEach((q, i) => poly(q, fr ? null : i % 2 ? '#8b9dab' : '#6f8494', fr ? '#A8641A' : ink));
+}
+function draw() {
+  const HF = '600 13px Bahnschrift,"Roboto Condensed",sans-serif-condensed,sans-serif', full = tab === 'plat' && year;
+  flat(g); g.fillStyle = '#C9D3D3'; g.fillRect(0, 0, W, H);
+  const photo = air || S.trail.length > 1;
+  if (photo && !full) { ground(g); const z = V.s > 1.6 ? 1 : 0, vb = [wld(0, 0), wld(W, 0), wld(W, H), wld(0, H)], x0 = Math.min(...vb.map(q => q[0])), x1 = Math.max(...vb.map(q => q[0])), y0 = Math.min(...vb.map(q => q[1])), y1 = Math.max(...vb.map(q => q[1]));
+    for (const want of z ? [0, 1] : [0]) for (const t of D.tiles) if (t.z === want && t.x < x1 && t.x + t.s > x0 && t.y < y1 && t.y + t.s > y0) { const i = tile(t); if (i.complete && i.naturalWidth) g.drawImage(i, t.x, t.y, t.s + .4, t.s + .4); } }
+  if (!air || full) {   // the drafting sheet; driving wears it away
+    flat(pg); pg.globalCompositeOperation = 'source-over'; pg.globalAlpha = 1; pg.fillStyle = '#E6ECEB'; pg.fillRect(0, 0, W, H); ground(pg);
+    pg.lineCap = pg.lineJoin = 'round'; for (const [w, c] of [[11.5, '#1D2C3A'], [10.3, '#FBFDFC']]) { pg.lineWidth = w; pg.strokeStyle = c; pg.beginPath(); for (const s of D.streets) s.p.forEach((q, i) => i ? pg.lineTo(q[0], q[1]) : pg.moveTo(q[0], q[1])); pg.stroke(); }
+    pg.lineWidth = .8 / V.s; pg.strokeStyle = '#8FA0A4'; for (const p in D.near) { pg.fillStyle = '#DCE4E3'; pg.fill(D.near[p].p); pg.stroke(D.near[p].p); }
+    for (const p of ids) { pg.fillStyle = L[p].look ? '#E4DFCF' : L[p].out ? '#D3DEDA' : '#FBFDFC'; pg.fill(L[p].p); }
+    if (!full && S.trail.length > 1) { pg.globalCompositeOperation = 'destination-out'; for (const [w, a] of [[104, .3], [92, .45], [78, 1]]) { pg.globalAlpha = a; pg.lineWidth = w; pg.beginPath(); let brk = true; for (const q of S.trail) { if (!q) { brk = true; continue; } brk ? pg.moveTo(q[0], q[1]) : pg.lineTo(q[0], q[1]); brk = false; } pg.stroke(); } pg.globalCompositeOperation = 'source-over'; pg.globalAlpha = 1; }
+    flat(g); g.drawImage(paper, 0, 0, W, H);
+  }
+  ground(g); g.lineJoin = 'round';
+  if (F) {   // one filing chosen: the others go plain gray, and the chosen one gets a bold edge
+    g.lineWidth = .8 / V.s; g.strokeStyle = '#A3B1B4'; for (const p of ids) if (!mineNow(p)) { g.globalAlpha = photo && !full ? .82 : 1; g.fillStyle = '#DCE4E3'; g.fill(L[p].p); g.globalAlpha = 1; g.stroke(L[p].p); }
+    g.lineWidth = 7 / V.s; g.strokeStyle = '#1D2C3A'; for (const p of ids) if (mineNow(p) && !L[p].out) g.stroke(L[p].p);
+    if (!photo || full) for (const p of ids) if (mineNow(p) && !L[p].out) { g.fillStyle = L[p].look ? '#E4DFCF' : '#FBFDFC'; g.fill(L[p].p); }
+  }
+  for (const p of ids) { if (!mineNow(p)) continue; const l = L[p]; let c = full ? (l.h[year] || '') : now(p), sure = !full && S.ok[p];
+    if (c && c !== 'X') { if (sure) { g.globalAlpha = .62; g.fillStyle = COL[c]; g.fill(l.p); g.globalAlpha = 1; } else { g.fillStyle = hatch(c); g.fill(l.p); } }
+    g.lineWidth = (l.out ? .8 : 1.3) / V.s; g.strokeStyle = photo && !full ? '#fff' : '#1D2C3A'; if (full && !c) { g.globalAlpha = .2; } g.stroke(l.p); g.globalAlpha = 1; }
+  for (const p of sel) { const q = L[p]; g.lineWidth = 5 / V.s; g.strokeStyle = '#fff'; g.stroke(q.p); g.lineWidth = 3 / V.s; g.strokeStyle = '#D81B70'; g.stroke(q.p); }
+  if (preview) for (const p in preview) { g.lineWidth = 3 / V.s; g.setLineDash([6 / V.s, 4 / V.s]); g.strokeStyle = '#D81B70'; g.stroke(L[p].p); g.setLineDash([]); }
+  if (tab === 'drive') { g.lineWidth = 3.5 / V.s; g.strokeStyle = '#D81B70'; g.globalAlpha = .75; g.setLineDash([9 / V.s, 7 / V.s]); g.beginPath(); ROUTE.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  flat(g);
+  if (!full) lotsAll.map(p => [p, S.lots[p] && S.lots[p].stage || (L[p].b ? (L[p].b.pct < 100 ? (L[p].b.pct < 25 ? 'foundation' : 'framing') : 'finished') : '')]).filter(a => a[1] && a[1] !== 'none' && mineNow(a[0]) && vis(L[a[0]].c)).sort((a, b) => scr(...L[a[0]].c)[1] - scr(...L[b[0]].c)[1]).forEach(a => house(L[a[0]], a[1]));
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = HF; g.lineJoin = 'round';
+  const label = (t, x, y, c = '#1D2C3A') => { g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); };
+  const spots = []; if (V.s > 2) for (const p of ids) if (!L[p].out && mineNow(p) && vis(L[p].c, 0)) { const s = scr(...L[p].c), hs = L[p].b || (S.lots[p] || {}).vert; label(lotNo(p), s[0], s[1] + (hs ? 5 * V.s : 0)); }
+  if (V.s > 1.1) { const done = {}; for (const c of ROADS) { if (!vis(c.m, 0)) continue; const w = c.w = c.w || g.measureText(c.n).width; if (c.len * V.s < w * .8 || (done[c.n] || []).some(m => dist(m, c.m) < 220)) continue;
+    const A = scr(...c.a), B = scr(...c.b), o = scr(...c.m); let r = Math.atan2(B[1] - A[1], B[0] - A[0]); if (Math.abs(r) > Math.PI / 2) r += Math.PI;
+    const dots = []; for (let x = -w / 2; x <= w / 2 + 6; x += 9) dots.push([o[0] + Math.cos(r) * x, o[1] + Math.sin(r) * x]); if (dots.some(q => spots.some(z => dist(q, z) < 17))) continue;
+    spots.push(...dots); (done[c.n] = done[c.n] || []).push(c.m); g.save(); g.translate(...o); g.rotate(r); label(c.n, 0, 0, '#546473'); g.restore(); } }
+  if (!full) for (const q of quests()) { if (!vis(q.c)) continue; const s = scr(q.c[0], q.c[1], 14), b = scr(...q.c), d = answered(q); if (d && tab !== 'plat') continue;   // survey stake with flagging tape
+    g.lineWidth = 3; g.strokeStyle = '#1D2C3A'; const h = 26; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[0], b[1] - h); g.stroke(); g.fillStyle = d ? '#A9B4B5' : '#D81B70'; g.beginPath(); g.moveTo(b[0], b[1] - h); g.lineTo(b[0] + 20, b[1] - h + 5); g.lineTo(b[0] + 14, b[1] - h + 9); g.lineTo(b[0] + 20, b[1] - h + 14); g.lineTo(b[0], b[1] - h + 13); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); }
+  if (V.s > 2) for (const p of ids) if (L[p].out && mineNow(p) && vis(L[p].c, 0)) { const o = scr(...L[p].c); if (!spots.some(z => dist(z, o) < 20)) label(lotNo(p), ...o); }   // outlot numbers give way to street names
+  if (F === '' && D.filings.length > 1 && V.s < 1.1) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 22px Bahnschrift,"Roboto Condensed",sans-serif-condensed,sans-serif'; for (const f of D.filings) if (f.n > 3) { const a = MID[f.id] = MID[f.id] || (b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2])(boxOf(lotsAll.filter(p => L[p].f === f.id))), s = scr(...a); g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.94)'; g.lineJoin = 'round'; g.strokeText(f.label, s[0], s[1]); g.fillStyle = '#1D2C3A'; g.fillText(f.label, s[0], s[1]); } }
+  for (const p in S.lots) if (L[p] && (S.lots[p].photos || S.lots[p].note) && V.s > 1.2) { const s = scr(...L[p].c); g.fillStyle = '#fff'; g.strokeStyle = '#1D2C3A'; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0] + 12, s[1] - 12, 5, 0, 7); g.fill(); g.stroke(); }
+  if (me && drv) { const s = scr(...me.p); g.save(); g.translate(...s); g.scale(1, V.k); g.rotate(me.h + V.r); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 6); g.lineTo(-12, 13); g.closePath(); g.fillStyle = '#D81B70'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore(); }
+}
+function loop(t) { step(t); if (dirty) { dirty = false; draw(); } requestAnimationFrame(loop); }
+
+/* ---------- touch: one finger colors when a pencil is in hand, two fingers always move the map ---------- */
+const ptr = new Map(); let moved = 0, stroke = null, pin = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
+  if (ptr.size === 1 && tab === 'color' && pencil !== 'look') { remember(); stroke = new Set(); paint(e.clientX, e.clientY); }
+  if (ptr.size === 2) { if (stroke) { if (stroke.size < 2) { doUndo(true); } else changed(); stroke = null; } pin = pinch(); } });
+const pinch = () => { const [a, b] = [...ptr.values()]; return { d: dist(a, b), a: Math.atan2(b[1] - a[1], b[0] - a[0]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
+cv.addEventListener('pointermove', e => { const o = ptr.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY]; moved += dist(o, n);
+  if (stroke) { const k = Math.ceil(dist(o, n) / 5); for (let i = 1; i <= k; i++) paint(o[0] + (n[0] - o[0]) * i / k, o[1] + (n[1] - o[1]) * i / k); ptr.set(e.pointerId, n); return; }
+  if (ptr.size === 1) { const a = wld(...o), b = wld(...n); if (moved > 4) { V.x += a[0] - b[0]; V.y += a[1] - b[1]; follow = false; } ptr.set(e.pointerId, n); }
+  else if (ptr.size === 2) { const w = wld(...pin.m); ptr.set(e.pointerId, n); const q = pinch(); V.s = Math.max(.12, Math.min(14, V.s * q.d / (pin.d || 1))); V.r += q.a - pin.a; const x = wld(...q.m); V.x += w[0] - x[0]; V.y += w[1] - x[1]; pin = q; follow = false; }
+  dirty = true; });
+const up = e => { const o = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (stroke) { if (!stroke.size) undo.pop(); stroke = null; changed(); return; } if (o && moved < 8 && e.type === 'pointerup' && !ptr.size && !(drv && driving())) { let p = lotAt(...o); if (p && !mineNow(p)) { toast(L[p].look ? 'That is unplatted land. Pick Unplatted or All at the top to open it.' : `That lot is in ${lbl(p)}. Pick ${lbl(p)} or All at the top to open it.`); p = null; } sel = new Set(p ? [p] : []); card = null; ui(); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); const w = wld(e.clientX, e.clientY); V.s = Math.max(.12, Math.min(14, V.s * Math.exp(-e.deltaY / 500))); const x = wld(e.clientX, e.clientY); V.x += w[0] - x[0]; V.y += w[1] - x[1]; follow = false; dirty = true; }, { passive: false });
+function paint(x, y) { const p = lotAt(x, y); if (!p || stroke.has(p)) return; if (!mineNow(p)) { return; } if (locked(p)) { toast(L[p].look ? 'Unplatted land: notes and photos only.' : L[p].out ? 'Outlots and tracts keep their value.' : 'The Land Team values this lot, so it stays as it is.'); return; }
+  stroke.add(p); if (pencil === 'house') { const o = ['none', 'foundation', 'framing', 'finished'], s = (S.lots[p] || {}).stage; setStage(p, houseStage || o[(o.indexOf(s) + 1) % 4]); } else if (pencil === 'erase') { put(p, { flag: '', stage: '', vert: '' }); delete S.ok[p]; delete S.quests[p]; /* notes, photos and infrastructure stay */ } else colorLot(p, pencil); SH = share(); dirty = true; }
+let houseStage = 'foundation';
+const HOW = {   // the paragraph under the pencils: what the one in hand does and how to use it
+  look: '<b>Look around.</b> Tap a lot to open its record. Drag to move the map. Cross-hatch pattern = RW records; Solid fill = your pencil.',
+  B: '<b>Raw or ag, 4B.</b> For land not developed yet. Tap a lot, or drag across several to color them.',
+  C: '<b>Cost, 3C.</b> For lots held at cost until they are ready for present worth. Tap a lot, or drag across several to color them.',
+  W: '<b>Present worth, 2W.</b> For developed lots still unsold, while their type is under 80%. Tap a lot, or drag across several to color them.',
+  M: '<b>Full market, 1M.</b> For lots sold or started, and every lot of a type that reached 80%. Tap a lot, or drag across several to color them.',
+  house: '<b>Construction.</b> Pick a stage above, then tap or drag across lots. Foundation or later counts as started, so the lot goes to market unless you colored it B or C.',
+  erase: '<b>Erase.</b> Tap or drag across lots to clear their color and construction stage, back to RW records. Notes, photos and infrastructure stay.' };
+function doUndo(quiet) { const u = undo.pop(); if (!u) return; Object.assign(S, JSON.parse(u)); changed(); if (!quiet) toast('Undone.'); }
+function changed() { SH = share(); save(); dirty = true; ui(); }
+
+/* ---------- driving ---------- */
+let drv = null, watch = null, follow = true, card = null, speed = 0, lastSave = 0, passenger = false, wake = null;
+const driving = () => drv === 'gps' && speed > 2.5 && !passenger;
+function moveTo(p, dt, acc) {
+  const o = me ? me.p : null; if (o && dist(o, p) > 2) { const h = Math.atan2(p[0] - o[0], -(p[1] - o[1])); me.h = drv === 'gps' ? h : me.h + Math.atan2(Math.sin(h - me.h), Math.cos(h - me.h)) * Math.min(1, dt * 6); }
+  if (!me) me = { p, h: 0 }; else if (dist(o, p) > 2 || drv !== 'gps') me.p = p;
+  const last = S.trail[S.trail.length - 1];
+  if (acc <= 30 && (!last || dist(last, p) > 6)) { if (last && dist(last, p) > 150) S.trail.push(null); S.trail.push([Math.round(p[0]), Math.round(p[1]), Date.now()]);
+    for (const q of ids) if (!S.seen[q] && dist(L[q].c, p) < L[q].rad + L[q].reach && edgeD(L[q], p) < L[q].reach) S.seen[q] = Date.now(); if (Date.now() - lastSave > 3000) { lastSave = Date.now(); save(); } }
+  if (follow) { V.x += (p[0] - V.x) * Math.min(1, dt * 5); V.y += (p[1] - V.y) * Math.min(1, dt * 5); const d = -me.h - V.r; V.r += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 2.2); }
+  dirty = true;
+}
+let sim = null, fixAt = 0, lt = 0, hudT = 0;
+function step(t) { const dt = Math.min(.1, (t - lt) / 1000 || 0); lt = t; if (drv === 'gps' && speed && Date.now() - fixAt > 4000) { speed = 0; ui(); }   /* a parked phone may stop reporting: unlock the controls */
+  if (drv !== 'sim' || card || !sim || sim.pause) return;
+  sim.d += dt * sim.v; let d = sim.d, i = 1; while (i < ROUTE.length && d > dist(ROUTE[i], ROUTE[i - 1])) { d -= dist(ROUTE[i], ROUTE[i - 1]); i++; }
+  if (i >= ROUTE.length) { stopDrive(); toast('Drive finished. Color the lots next.'); go('color'); return; }
+  const a = ROUTE[i - 1], b = ROUTE[i], k = d / (dist(a, b) || 1); moveTo([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], dt, 5);
+  const q = quests().find(q => !answered(q) && !sim.skip.has(q.id) && Math.abs(q.at - sim.d) < Math.max(6, dt * sim.v * 1.5)); if (q) { sim.skip.add(q.id); openCard(q); } else if (t - hudT > 300) { hudT = t; ui(); } }
+function openCard(q) { card = q; sel = new Set(q.lots); ui(); }
+let locErr = '';
+function startDrive(kind) { locErr = ''; drv = kind; follow = true; card = null; sel.clear(); V.k = .6; V.s = Math.max(V.s, 3); if (kind === 'sim') { sim = { d: 0, v: 26, skip: new Set() }; me = null; S.trail.push(null); }
+  else { if (!navigator.geolocation) { drv = null; return toast('This device has no location service.'); }
+    let lp = null, lt2 = 0; watch = navigator.geolocation.watchPosition(e => { const c = e.coords, R = 6378137, p = [(R * c.longitude * Math.PI / 180 - D.geo[0]) * D.geo[2], (D.geo[1] - R * Math.log(Math.tan(Math.PI / 4 + c.latitude * Math.PI / 360))) * D.geo[2]];
+      const dt = Math.max(.5, (e.timestamp - lt2) / 1000); speed = c.speed != null ? c.speed : lp ? dist(p, lp) / dt : 0; lp = p; lt2 = e.timestamp; fixAt = Date.now(); moveTo(p, 1, c.accuracy);
+      if (!driving() && !card) { const q = quests().find(q => !answered(q) && !sim_seen.has(q.id) && dist(q.c, p) < 45); if (q) { sim_seen.add(q.id); openCard(q); } } ui(); },
+      err => { if (err.code !== 1) return toast('Lost the GPS signal. Your drive picks up again when it comes back.'); stopDrive(); locErr = err.message || 'no reason given'; ui(); if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(q => { locErr += `; permission: ${q.state}`; ui(); }).catch(() => {}); }, { enableHighAccuracy: true, maximumAge: 1000 });
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wake = w).catch(() => {}); }
+  ui(); }
+const sim_seen = new Set();
+function stopDrive() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; drv = null; sim = null; card = null; speed = 0; if (wake) { wake.release(); wake = null; } save(); }
+
+/* ---------- typed or dictated notes: finished and tested, but switched off for now. Set to true to bring the box back on the Color tab ---------- */
+const DICTATE = false;
+// a button that confirms the record's color on every uncolored lot already driven past; switched off, because lots left uncolored follow the records in the workbook anyway
+const CONFIRM_REST = false;
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const WORDS = [[/^(not started|nothing|empty|vacant)/, 'none'], [/^(foundations?|slabs?|dug)/, 'foundation'], [/^(framing|framed|started)/, 'framing'], [/^(finished|complete|done)/, 'finished'], [/^(market|full market)/, 'M'], [/^(present worth)/, 'W'], [/^(cost)/, 'C'], [/^(raw|ag)\b/, 'B']];
+function parse(text, block) {
+  let s = text.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, w => NUM[w]), out = {}, nums = [], hold = null, bad = [], m; const used = new Set();
+  const add = (a, w) => a.forEach(([b, n]) => { const p = b + String(n).padStart(3, '0'); L[p] && !locked(p) && mineNow(p) ? out[p] = w : bad.push(n); });
+  while ((m = s.match(/^[\s,.;:&]*/)[0], /[.;]/.test(m) && (hold = null), s = s.slice(m.length))) {
+    if ((m = s.match(/^block (\d+)/))) { hold = null; const b = real.map(blockOf).find(x => +x.slice(-3) === +m[1]); if (b) block = b; else bad.push('block ' + m[1]); }
+    else if ((m = s.match(/^(\d+)\s*(?:-|–|to|through|thru)\s*(\d+)/))) { const a = []; for (let i = +m[1]; i <= Math.min(+m[2], +m[1] + 200); i++) a.push([block, i]); used.add(block); hold ? add(a, hold) : nums.push(...a); }
+    else if ((m = s.match(/^\d+/))) { used.add(block); hold ? add([[block, +m[0]]], hold) : nums.push([block, +m[0]]); }
+    else { const w = WORDS.find(w => w[0].test(s)); if (w) { m = s.match(w[0]); if (nums.length) { add(nums, w[1]); nums = []; hold = null; } else hold = w[1]; } else m = s.match(/^\S+/); }
+    s = s.slice(m[0].length); }
+  if (nums.length) bad.push(...nums.map(n => n[1] + ' (no status)')); return { out, bad };
+}
+
+/* ---------- photos: stamped, fingerprinted, kept on the phone ---------- */
+const idb = new Promise((ok, no) => { const q = indexedDB.open('livingplat-' + D.sub, 1); q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); idb.catch(() => {});
+const tx = async (m, f) => { const db = await idb; return new Promise((ok, no) => { const t = db.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); }); };
+const photos = async () => (await tx('readonly', s => s.getAll())).filter(x => x.demo === demo);
+let camLot = null; const snap = p => { camLot = p; $('cam').value = ''; $('cam').click(); };
+$('cam').onchange = async e => { const f = e.target.files[0], p = camLot; if (!f) return;
+  try { const b = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; const q = c.getContext('2d'); q.drawImage(b, 0, 0, c.width, c.height);
+    const d = new Date(), z = n => String(n).padStart(2, '0'), id = `${p}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`, h = Math.max(30, c.width / 24);
+    q.fillStyle = 'rgba(29,44,58,.82)'; q.fillRect(0, c.height - h * 1.5, c.width, h * 1.5); q.fillStyle = '#fff'; q.font = `600 ${h * .72}px sans-serif`; q.textBaseline = 'middle'; q.fillText(`${demo ? 'REHEARSAL  ' : ''}${D.name}  ${L[p].look || D.sec ? 'parcel ' + p : lbl(p) + '  ' + lotName(p)}  ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`, h * .5, c.height - h * .75, c.width - h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); let hash = ''; if (crypto.subtle) hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');
+    await tx('readwrite', s => s.put({ id, pn: p, blob, hash, at: d.toISOString(), demo })); put(p, { photos: (await photos()).filter(x => x.pn === p).length }); changed(); toast('Photo stamped and filed to lot ' + lotNo(p) + '.');
+  } catch (x) { toast('That photo could not be saved. Try taking it again.'); } };
+
+/* ---------- tray ---------- */
+const TABS = [['plat', 'Plat'], ['drive', 'Drive'], ['color', 'Color'], ['wrap', 'Wrap up']];
+$('tabs').innerHTML = TABS.map(t => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(t); };
+function go(t) { if (tab === 'drive' && t !== 'drive' && drv === 'sim') stopDrive(); tab = t; year = null; preview = null; sel.clear(); card = null; V.k = t === 'drive' ? .6 : 1; ui(); if (t !== 'drive' || !drv) fit(); }
+const SHOWN = { p: 0 }, far = () => real.filter(p => L[p].road > 67 && !S.seen[p]).length;
+function meters() { return Object.entries(SH).filter(([k]) => !F || k.split('|')[0] === F).sort((a, b) => D.filings.findIndex(f => a[0].startsWith(f.id + '|')) - D.filings.findIndex(f => b[0].startsWith(f.id + '|'))).map(([k, v]) => `<div class="meter"><div class="t"><span>${F ? '' : FIL[k.split('|')[0]].label + ' '}${{ SFR: 'Single-family', TH: 'Townhomes' }[k.split('|')[1]] || 'Lots, type not known yet'}: ${v.sold} of ${v.n} sold or started</span><b>${Math.round(100 * v.sold / v.n)}%</b></div><div class="bar"><div class="fill" style="width:${100 * v.sold / v.n}%"></div><div class="eighty" title="80%"></div></div>${v.sold / v.n >= .8 ? '<p><b>80% reached. Every lot of this type goes to full market.</b></p>' : ''}</div>`).join(''); }
+const GROUND = ['Dirt work', 'Water', 'Sewer', 'Electric', 'Gas', 'Curb and gutter', 'Paved road', 'Storm drain', 'Fiber', 'Street lights', 'Street signs'];
+function pct(items) { const u = ['Water', 'Sewer', 'Electric', 'Gas'].filter(x => items.includes(x)).length; return u === 4 && items.includes('Curb and gutter') ? '100' : u > 2 ? '75' : u ? '50' : items.includes('Dirt work') ? '25' : ''; }
+function groundUI(b) { const it = S.blocks[b] || [], v = pct(it); return `<h2>${bl(b)}: what is in the ground</h2><div class="row" id="gr">${GROUND.map(x => `<button class="btn ${it.includes(x) ? 'on' : ''}" aria-pressed="${it.includes(x)}" data-g="${x}" data-b="${b}">${x}</button>`).join('')}</div><p class="soft">${v ? `Infrastructure ${v}% on every lot in this block. It never changes a flag by itself.` : 'Tap everything you can see.'}</p><div class="row"><button class="btn" data-seen="${b}">Mark this block seen</button></div>`; }
+function lotUI(p) { const l = L[p], e = S.lots[p] || {}, c = now(p), o = Object.entries(STAGE);
+  return `<h2>${l.look ? 'Unplatted parcel ' + p : D.sec ? 'Parcel ' + p : lotName(p)}</h2><table>${D.sec ? '' : `<tr><td>Filing</td><td>${l.look ? esc(l.sub.replace(/(?=[TR])/g, ' ')) : esc(lbl(p))}</td></tr>`}<tr><td>Account</td><td>${l.acct}</td></tr><tr><td>In RealWare now</td><td>${esc(l.flag) || 'no flag'} ${money(l.val)}${l.ft && !CLS[l.flag.slice(0, 2)] ? '<br>' + esc(l.ft) : ''}</td></tr>${l.look ? `<tr><td>Acres</td><td>${l.acres}</td></tr>` : `<tr><td>Color today</td><td>${NAME[c] || 'none'}${S.ok[p] ? ', confirmed' : ', from records'}</td></tr>`}${l.sold && !l.out ? `<tr><td>Counts as sold</td><td>${esc(l.basis)}${l.sale && /sale/.test(l.basis) ? ' ' + day(l.sale) : ''}</td></tr>` : ''}${l.type ? `<tr><td>Type</td><td>${l.type === 'TH' ? 'townhome' : 'single-family'}, ${l.acres} acres</td></tr>` : ''}${l.permit ? `<tr><td>Permit</td><td>${day(l.permit)}</td></tr>` : ''}${l.b ? `<tr><td>Building</td><td>${esc(l.b.what)}, ${l.b.pct}% complete</td></tr>` : ''}</table>
+  ${locked(p) ? `<p class="soft">${l.look ? 'Not platted yet: notes and photos only.' : l.out ? (l.why === 'tract' ? 'Agricultural tract' : 'Outlot') + ': keeps its value.' : 'Valued by the Land Team.'}</p>` : `<div class="row four">${o.map(s => `<button class="btn ${e.stage === s[0] ? 'on' : ''}" data-s="${s[0]}">${s[1][0].toUpperCase() + s[1].slice(1)}</button>`).join('')}</div>`}
+  <div class="row eq"><button class="btn" id="cambtn">Take photo</button>${l.look || D.sec ? '' : '<button class="btn" id="blk">Whole block</button>'}</div><label class="soft" for="note">Note</label><textarea id="note" rows="2">${esc(e.note)}</textarea><div class="thumbs" id="th"></div>`; }
+function yearUI() {   // changes only the words beside the slider, so the slider itself stays under your finger
+  if (!$('ys')) return; const cnt = {}; if (year) ids.filter(mineNow).forEach(p => { const c = L[p].h[year]; if (c && c !== 'X') cnt[c] = (cnt[c] || 0) + 1; });
+  $('yr').textContent = year || 'Now'; $('ys').value = year ? D.years.indexOf(year) : D.years.length; $('today').classList.toggle('past', !!year);
+  $('ysum').innerHTML = year ? Object.entries(cnt).map(([c, n]) => `<span style="white-space:nowrap"><span style="color:${COL[c]}">■</span> ${n} ${NAME[c]}</span>`).join(', ') || 'Nothing on record that year' : 'Drag back to watch it fill in, year by year.'; dirty = true;
+}
+let sig = '';
+function ui() {
+  const seen = real.filter(p => S.seen[p]).length, qs = quests(), open = qs.filter(q => !answered(q)), one = sel.size === 1 ? [...sel][0] : null;
+  $('nm').textContent = title(); $('cov').textContent = F && FIL[F].look ? 'Look, notes and photos only' : `${seen} of ${real.length} ${D.sec ? 'parcels' : 'lots'} seen, ${open.length} stops open`; for (const b of $('fil').children) b.setAttribute('aria-pressed', b.dataset.f === F); document.body.classList.toggle('demo', demo); $('bundo').disabled = !undo.length; $('btilt').textContent = V.k < 1 ? 'Flat' : 'Tilt'; $('bphoto').textContent = air ? 'Plat' : 'Air';
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === tab);
+  let h = '';
+  if (tab === 'drive') {
+    if (card) h = card.kind === 'ground' ? groundUI(card.block) + `<div class="row eq"><button class="btn go" data-a="done">Done with this block</button><button class="btn" data-a="later">Later</button></div>`
+      : `<h2>${card.title}</h2><p>${card.why}</p><div class="row four">${Object.entries(STAGE).map(s => `<button class="btn" data-s="${s[0]}">${s[1][0].toUpperCase() + s[1].slice(1)}</button>`).join('')}</div><div class="row eq"><button class="btn" id="cambtn">Take photo</button><button class="btn" data-a="later">Later</button></div>`;
+    else if (drv) { const nx = open.map(q => [q, me ? dist(q.c, me.p) : 0]).sort((a, b) => a[1] - b[1])[0], left = [], right = []; if (me) for (const p of real) if (dist(L[p].c, me.p) < L[p].rad + 36 && edgeD(L[p], me.p) < 36) { const dx = L[p].c[0] - me.p[0], dy = L[p].c[1] - me.p[1]; (Math.cos(me.h) * dx + Math.sin(me.h) * dy < 0 ? left : right).push(p); }
+      const nice = a => a.length ? [...new Set(a.map(blockOf))].map(b => { const n = a.filter(p => blockOf(p) === b).map(lotNo).sort((x, y) => x - y); return b.slice(-3) + ': ' + (n.length > 1 ? n[0] + ' to ' + n[n.length - 1] : n[0]); }).join('; ') : 'none';
+      h = `<div id="hud">${seen}<small> of ${real.length} lots seen</small></div><table><tr><td>Left, block: lots</td><td>${nice(left)}</td></tr><tr><td>Right, block: lots</td><td>${nice(right)}</td></tr><tr><td>Next stop</td><td>${nx ? `${nx[0].title}, ${Math.round(nx[1] * 3.281 / 10) * 10} ft` : 'all answered'}</td></tr></table>${driving() ? '<p class="soft">Controls come back when you stop.</p><button class="btn" data-a="pass">I am the passenger</button>' : `<div class="row eq">${drv === 'sim' ? `<button class="btn" data-a="pause">${sim.pause ? 'Keep driving' : 'Pause'}</button><button class="btn" data-a="fast">${sim.v > 30 ? 'Normal speed' : 'Faster'}</button>` : '<button class="btn" data-a="follow">Follow me</button>'}<button class="btn" data-a="stop">End drive</button></div>`}`; }
+    else h = one ? lotUI(one) : `<h2>${F && FIL[F].look ? 'Drive by the unplatted land' : 'One drive past every lot'}</h2><p>${ROUTE.length ? `The dashed line is ${(ROUTE.reduce((t, q, i) => i ? t + dist(q, ROUTE[i - 1]) : 0, 0) / 1609).toFixed(1)} miles and covers ${F ? 'this filing' : 'every filing'}. Each lot is logged to its own filing as you go by.` : 'No streets on the county map here yet, so there is no planned route. Your drive is still logged.'}${far() ? ` ${far()} lots are too far from any mapped street. Mark those blocks seen by hand.` : ''}</p><div class="row eq"><button class="btn go" data-a="gps">Start driving</button><button class="btn" data-a="sim" ${ROUTE.length ? '' : 'disabled'}>Rehearse here</button></div>${locErr ? `<h2>Location was refused</h2><p>In the phone's Settings, open Apps, Chrome, Permissions, Location. Choose Allow while using the app and turn on precise location. Then tap Start driving again.</p><p class="soft">Chrome's reason: ${esc(locErr)}; page: ${esc(location.protocol)} ${isSecureContext ? 'trusted' : 'not trusted'}</p>` : ''}`;
+  } else if (one && !(tab === 'color' && pencil !== 'look')) h = lotUI(one);
+  else if (sel.size > 1 && tab !== 'plat') h = groundUI(blockOf([...sel][0]));
+  else if (tab === 'plat') h = (!D.years.length ? '<p class="soft">No year-by-year history for this one yet. It comes with the next records pull once the number is in meta_subs.txt.</p>' : `<div style="display:flex;gap:14px;align-items:center"><div id="yr"></div><input type="range" id="ys" aria-label="Tax year" min="0" max="${D.years.length}"></div><p class="soft" id="ysum"></p>`)
+    + `<div id="today">${meters()}<h2>${qs.length ? 'Stops on this trip' : 'No stops needed here'}</h2><ul class="list">${qs.map((q, i) => `<li><button data-q="${i}"><span class="dot ${answered(q) ? 'done' : ''}"></span><span>${F || D.sec ? '' : esc(lbl(q.lots[0])) + ', '}${q.title}<small>${q.why}</small></span></button></li>`).join('')}</ul></div>`;
+  else if (tab === 'color') { const P = [['look', 'Look', '', '#546473'], ['B', 'B', 'raw', COL.B], ['C', 'C', 'cost', COL.C], ['W', 'W', 'PW', COL.W], ['M', 'M', 'market', COL.M], ['house', 'Built', '', '#1D2C3A'], ['erase', 'Erase', '', '#7b8789']];
+    h = `<div id="pencils">${P.map(p => `<button data-p="${p[0]}" aria-pressed="${pencil === p[0]}" style="--p:${p[3]}">${p[1]}<small>${p[2]}</small></button>`).join('')}</div>
+    ${pencil === 'house' ? `<div class="row eq">${['foundation', 'framing', 'finished', 'none'].map(s => `<button class="btn ${houseStage === s ? 'on' : ''}" data-hs="${s}">${STAGE[s]}</button>`).join('')}</div>` : ''}
+    <p class="soft" id="how">${HOW[pencil]}</p>
+    ${DICTATE ? `<label class="soft" for="say">Or say it. Tap the microphone on your keyboard.</label><textarea id="say" rows="2" placeholder="block 125, 1 to 6 framing, 7 and 9 not started"></textarea><div id="heard" class="soft"></div>` : ''}
+    <div class="row eq"><button class="btn" id="keep">Save Pencil Marks</button></div>${CONFIRM_REST ? '<div class="row eq"><button class="btn" id="agree">Records are right on the rest I saw</button></div>' : ''}`; }
+  else { const left = real.length - seen, ch = {}; for (const p of real) { const e = S.lots[p]; if (!e) continue; if (e.flag) { const k = `${L[p].flag} to ${e.flag}`; ch[k] = (ch[k] || 0) + 1; } if (e.stage) { const k = 'Construction: ' + STAGE[e.stage]; ch[k] = (ch[k] || 0) + 1; } if (e.photos) ch['Lots with photos'] = (ch['Lots with photos'] || 0) + 1; if (e.infra) { const k = `Infrastructure ${e.infra}%`; ch[k] = (ch[k] || 0) + 1; } }
+    const done = real.length && !left && !open.length;
+    h = (done ? `<svg id="seal" viewBox="0 0 200 200" role="img" aria-label="Field checked"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="94" stroke-width="5"/><circle cx="100" cy="100" r="68" stroke-width="2"/></g><path id="arc" d="M100 100m-76 0a76 76 0 1 1 152 0" fill="none"/><g fill="currentColor" font-family="Bahnschrift,sans-serif" font-weight="600" text-anchor="middle"><text font-size="15"><textPath href="#arc" startOffset="50%">${esc(title())}</textPath></text><text x="100" y="94" font-size="25">${demo ? 'Rehearsed' : 'Field checked'}</text><text x="100" y="118" font-size="17">${new Date().toLocaleDateString()}</text><text x="100" y="138" font-size="14">${real.length} of ${real.length} lots</text></g></svg>` : `<h2>${left ? left + ' lots not seen yet' : 'Every lot seen'}</h2><p>${open.length ? open.length + ' stops still need an answer. They are on the Plat tab.' : 'Every stop is answered.'}</p>`)
+      + meters() + `<h2>What you recorded</h2>${Object.keys(ch).length ? `<table>${Object.entries(ch).map(c => `<tr><td style="width:75%">${esc(c[0])}</td><td>${c[1]} ${c[1] === 1 ? 'lot' : 'lots'}</td></tr>`).join('')}</table>` : '<p class="soft">Nothing yet. Color a lot or answer a stop and it shows here.</p>'}
+      <label class="soft" for="sn">Notes on the whole filing</label><textarea id="sn" rows="2" ${F ? '' : 'disabled placeholder="Pick a filing at the top to write its notes"'}>${F ? esc(S.sub[F]) : ''}</textarea><div class="row eq"><button class="btn go" id="send" ${demo ? 'disabled' : ''}>Send to my computer</button><button class="btn" id="wipe">Start over</button></div>${demo ? '<p class="soft">Rehearsals cannot be sent.</p>' : '<p class="soft">Sends your edits and photos for every filing, sorted by filing. RealWare is not changed until you batch it.</p>'}`; }
+  const f = document.activeElement; if (f && $('body').contains(f) && /TEXTAREA/.test(f.tagName) && sig === tab + F + one) { dirty = true; return; }
+  const top = sig === tab + F + one ? $('body').scrollTop : 0; sig = tab + F + one; if ($('body')._h !== h) { $('body').innerHTML = $('body')._h = h; $('body').scrollTop = top; if (one && $('th')) thumbs(one); }
+  yearUI(); const th = $('tray').offsetHeight; if (th !== SHOWN.p) { SHOWN.p = th; anchor(); } dirty = true;
+}
+async function thumbs(p) { try { const a = (await photos()).filter(x => x.pn === p); if ($('th')) $('th').innerHTML = a.map(x => `<img alt="Photo of lot ${lotNo(p)}" src="${URL.createObjectURL(x.blob)}">`).join(''); } catch (e) {} }
+$('body').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset, one = card ? card.lots[0] : [...sel][0];
+  if (d.seen) { remember(); real.filter(p => blockOf(p) === d.seen).forEach(p => S.seen[p] = S.seen[p] || Date.now()); changed(); toast('Block marked seen.'); return; }
+  if (d.q) { const q = quests()[d.q]; V.x = q.c[0]; V.y = q.c[1]; V.s = 4; tab = 'color'; pencil = 'look'; sel = new Set(q.lots); ui(); anchor(); }
+  else if (d.s) { remember(); setStage(one, d.s); if (card) { card = null; sel.clear(); } changed(); }
+  else if (d.g) { remember(); const b = d.b, it = S.blocks[b] || [], n = it.includes(d.g) ? it.filter(x => x !== d.g) : it.concat(d.g); S.blocks[b] = n; for (const p of real) if (blockOf(p) === b && !locked(p)) put(p, { infra: pct(n) }); if (n.length) S.quests['g' + b] = 'seen'; else delete S.quests['g' + b]; changed(); }
+  else if (d.p) { pencil = d.p; sel.clear(); $('body')._h = ''; ui(); } else if (d.hs) { houseStage = d.hs; ui(); }
+  else if (d.a === 'done') { S.quests[card.id] = 'seen'; card = null; sel.clear(); changed(); } else if (d.a === 'later') { card = null; sel.clear(); ui(); }
+  else if (d.a === 'gps') { if (demo) setDemo(false); tab = 'drive'; startDrive('gps'); } else if (d.a === 'sim') { setDemo(true); tab = 'drive'; startDrive('sim'); }
+  else if (d.a === 'pause') { sim.pause = !sim.pause; ui(); } else if (d.a === 'fast') { sim.v = sim.v > 30 ? 26 : 90; ui(); } else if (d.a === 'stop') { stopDrive(); ui(); } else if (d.a === 'follow') { follow = true; ui(); } else if (d.a === 'pass') { passenger = true; ui(); }
+  else if (t.id === 'cambtn') snap(one); else if (t.id === 'blk') { const b = blockOf(one); sel = new Set(real.filter(p => blockOf(p) === b)); if (tab === 'plat') tab = 'color'; ui(); }
+  else if (t.id === 'keep') { save(); const n = real.filter(p => S.ok[p]).length; if (!saveFail) toast(n ? `Saved. ${n} ${n === 1 ? 'lot' : 'lots'} marked in ${title()}${demo ? ' (rehearsal)' : ''}.` : 'No pencil marks here yet.'); }
+  else if (t.id === 'agree') { remember(); let n = 0; for (const p of real) if (S.seen[p] && !S.ok[p] && !locked(p) && cls0(p) + suggest(p) && !quests().some(q => q.lots.includes(p) && !answered(q))) { const c = suggest(p); if (!CODE[c]) continue; colorLot(p, c); n++; } changed(); toast(n ? `${n} lots confirmed.` : 'No unconfirmed lots that you have driven past.'); }
+  else if (t.id === 'apply') { const r = parse($('say').value, lastBlock()); remember(); for (const p in r.out) 'BCWM'.includes(r.out[p]) ? colorLot(p, r.out[p]) : setStage(p, r.out[p]); preview = null; $('say').value = ''; $('say').blur(); $('body')._h = ''; changed(); toast(Object.keys(r.out).length + ' lots updated.'); }
+  else if (t.id === 'send') send(); else if (t.id === 'wipe') { if (confirm(demo ? 'Clear this rehearsal?' : 'Clear everything you recorded for every filing of ' + D.name + ' on this phone?')) { S = fresh(); undo = []; me = null; Q = null; changed(); } } });
+const lastBlock = () => !real.length ? '' : blockOf(real.reduce((a, p) => dist(L[p].c, [V.x, V.y]) < dist(L[a].c, [V.x, V.y]) ? p : a, real[0]));
+$('body').addEventListener('input', e => { if (e.target.id === 'ys') { year = D.years[+e.target.value] || null; yearUI(); }
+  if (e.target.id === 'say') { const r = parse(e.target.value, lastBlock()), k = Object.keys(r.out); preview = k.length ? r.out : null; dirty = true; const by = {}; k.forEach(p => { const x = bl(blockOf(p)) + ' ' + (STAGE[r.out[p]] || NAME[r.out[p]]); (by[x] = by[x] || []).push(lotNo(p)); }); $('heard').innerHTML = Object.entries(by).map(x => `${x[0]}: lots ${x[1].join(', ')}`).join('<br>') + (r.bad.length ? `<br>Not used: ${esc(r.bad.join(', '))}` : '') + (k.length ? `<div class="row"><button class="btn go" id="apply">Apply to ${k.length} lots</button></div>` : ''); } });
+$('body').addEventListener('change', e => { if (e.target.id === 'note') { const p = [...sel][0]; remember(); put(p, { note: e.target.value, noteAt: e.target.value ? new Date().toISOString() : '' }); save(); $('bundo').disabled = false; dirty = true; } if (e.target.id === 'sn') { S.sub[F] = e.target.value; save(); } });
+function pickF(id) { if (drv === 'sim') stopDrive(); setF(id); try { localStorage.setItem('livingplat-' + D.sub + '-filing', F); } catch (e) {} sel.clear(); card = null; preview = null; $('body')._h = ''; sig = ''; ui(); if (!drv) fit(); const b = $('fil').querySelector('[aria-pressed=true]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+$('fil').innerHTML = D.filings.length > 1 ? `<button data-f="">All</button>` + D.filings.map(f => `<button data-f="${f.id}">${esc(f.label)}</button>`).join('') : ''; $('fil').hidden = D.filings.length < 2;
+$('fil').onclick = e => { if (e.target.dataset.f != null) pickF(e.target.dataset.f); };
+function setDemo(on) { stopDrive(); save(); demo = on; load(); if (on) S = fresh(); me = null; sel.clear(); SH = share(); air = false; changed(); }
+$('xdemo').onclick = () => { setDemo(false); go('plat'); }; $('bfit').onclick = () => { follow = false; fit(); }; $('btilt').onclick = () => { V.k = V.k < 1 ? 1 : .6; ui(); }; $('bphoto').onclick = () => { air = !air; ui(); }; $('bundo').onclick = () => doUndo();
+/* ---------- hand-off: the same edits file sync_edits.ps1 already reads ---------- */
+async function pack() {
+  const subs = {}, of = id => subs[id] = subs[id] || {}; for (const p in S.lots) of(L[p].sub)[p] = S.lots[p];
+  const inv = {}; for (const b in S.blocks) if (S.blocks[b].length) { const p = lotsAll.find(p => blockOf(p) === b); (inv[L[p].f] = inv[L[p].f] || []).push(bl(b) + ': ' + S.blocks[b].join(', ').toLowerCase()); }
+  for (const f of D.filings) { const txt = [S.sub[f.id], ...(inv[f.id] || [])].filter(Boolean).join('\n'); if (txt) of(f.id === 'land' ? L[ids.find(p => L[p].look)].sub : D.sec ? L[lotsAll[0]].sub : f.id)._sub = { note: txt, at: new Date().toISOString(), t: Date.now() }; }
+  for (const id in subs) subs[id]._meta = { sub: id, savedAt: new Date().toISOString() };
+  let ph = []; try { ph = await photos(); } catch (e) {}
+  return { out: { _bundle: 1, app: 'living plat', base: D.sub, records: D.snap, savedAt: new Date().toISOString(), subs, photos: ph.map(x => ({ file: x.id, taken: x.at, sha256: x.hash })), confirmed: S.ok, seen: S.seen, trail: S.trail }, ph };
+}
+async function send() { if (demo) return; const { out, ph } = await pack(), files = [new File([JSON.stringify(out, null, 1)], `edits_all_${D.sub}.txt`, { type: 'text/plain' }), ...ph.map(x => new File([x.blob], x.id, { type: 'image/jpeg' }))];
+  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, title: D.name + ' field work' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }, i * 300)); toast(files.length > 1 ? `Saving ${files.length} files to Downloads. If Chrome asks about multiple files, tap Allow.` : 'Saved to Downloads.'); }
+addEventListener('resize', () => { size(); });
+let lastF = null; try { lastF = localStorage.getItem('livingplat-' + D.sub + '-filing'); } catch (e) {} setF(lastF ?? (D.filings.length === 1 ? D.filings[0].id : '')); load(); SH = share(); size(); ui(); size(); fit(); requestAnimationFrame(loop);
+</script></body></html>
