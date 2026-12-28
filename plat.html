@@ -20,7 +20,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px so
 #mapbtns button:disabled { opacity:.4; }
 #title,#fil { touch-action:pan-x; } #tray,#tray * { touch-action:pan-y; }
 #tray { position:fixed; left:0; right:0; bottom:0; background:var(--sheet); border-top:2px solid var(--ink); max-height:56%; display:flex; flex-direction:column; }
-#body { overflow-y:auto; padding:12px 14px 10px; min-height:0; }
+#tray #grab { flex:none; height:26px; border:0; background:none; padding:0; touch-action:none; cursor:grab; } #grab::before { content:""; display:block; width:56px; height:6px; border-radius:3px; background:var(--soft); margin:auto; }
+#body { overflow-y:auto; padding:0 14px 10px; min-height:0; } .shut #body { display:none; }
 #tabs { display:flex; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); flex:none; }
 #tabs button { flex:1; border:0; background:none; min-height:52px; font:600 16px var(--hand); color:var(--soft); border-top:4px solid transparent; }
 #tabs button[aria-selected=true] { color:var(--ink); border-top-color:var(--tape); }
@@ -50,7 +51,7 @@ table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px
 #demo button { background:none; border:0; color:#fff; text-decoration:underline; padding:4px; }
 #bloc { position:fixed; right:12px; bottom:calc(var(--tray,300px) + 10px); width:46px; height:46px; padding:0; border:1.5px solid var(--ink); border-radius:50%; background:var(--sheet); } #bloc svg { display:block; margin:auto; } #bloc[aria-pressed=true] { background:#1A73E8; border-color:#1A73E8; color:#fff; } #bloc.wait { opacity:.6; }
 @media (max-height:600px) { #bloc { right:68px; } } @media (min-width:860px) { #bloc { bottom:16px; right:16px; } }
-#toast { position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
+body.shut #tabs { border-top-color:transparent; } #toast { position:fixed; left:50%; top:200px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 14px; max-width:88%; display:none; }
 .thumbs { display:flex; gap:6px; flex-wrap:wrap; } .thumbs img { height:72px; border:1px solid var(--ink); }
 #seal { display:block; margin:4px auto 10px; width:190px; height:190px; color:var(--tape); transform:rotate(-9deg); animation:press .45s cubic-bezier(.2,1.4,.5,1); }
 @keyframes press { from { transform:rotate(-2deg) scale(1.9); opacity:0; } } @media (prefers-reduced-motion:reduce) { #seal { animation:none; } }
@@ -61,7 +62,7 @@ table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px
 <div id="demo">Rehearsal: kept apart from real field work <button id="xdemo">Leave rehearsal</button></div>
 <button id="bloc" aria-pressed="false" aria-label="Show my location"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="13" cy="13" r="8"/><circle cx="13" cy="13" r="3" fill="currentColor"/><path d="M13 1v4M13 21v4M1 13h4M21 13h4"/></svg></button>
 <div id="toast" role="status"></div>
-<div id="tray"><div id="body"></div><div id="tabs" role="tablist"></div></div>
+<div id="tray"><button id="grab" aria-expanded="true" aria-controls="body" aria-label="Slide this drawer closed"></button><div id="body"></div><div id="tabs" role="tablist"></div></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <script>
 const D = /*DATA*/;
@@ -298,7 +299,7 @@ $('bloc').onclick = () => { if (drv) { follow = true; if (away) toast(`You're ${
   locErr = ''; loc = { p: null, acc: 0 }; watchLoc(); locUI(); };
 function watchLoc() { const me2 = loc;   // paused during a drive, so the drive has the GPS to itself
   loc.w = navigator.geolocation.watchPosition(e => { if (loc !== me2) return; const first = !loc.p; loc.p = onMap(e.coords); loc.acc = e.coords.accuracy || 0; if (first && !drv) center(); locUI(); },
-    err => { if (loc !== me2) return; if (err.code === 1) { stopLoc(); if (!drv) { go('drive'); refused(err); } } else setTimeout(() => { if (loc === me2 && !loc.p && !drv) toast('No GPS signal yet. Your dot appears when it finds you.'); }, 8000); }, { enableHighAccuracy: true, maximumAge: 1000 }); }
+    err => { if (loc !== me2) return; if (err.code === 1) { stopLoc(); if (!drv) { shut = null; go('drive'); refused(err); } } else setTimeout(() => { if (loc === me2 && !loc.p && !drv) toast('No GPS signal yet. Your dot appears when it finds you.'); }, 8000); }, { enableHighAccuracy: true, maximumAge: 1000 }); }
 function startDrive(kind) { locErr = ''; away = 0; drv = kind; follow = true; card = null; sel.clear(); V.k = .6; V.s = Math.max(V.s, 3); if (kind === 'sim') { sim = { d: 0, v: 26, skip: new Set() }; me = null; S.trail.push(null); }
   else { if (!navigator.geolocation) { drv = null; return toast('This device has no location service.'); }
     if (loc) navigator.geolocation.clearWatch(loc.w);
@@ -346,7 +347,18 @@ $('cam').onchange = async e => { const f = e.target.files[0], p = camLot; if (!f
 /* ---------- tray ---------- */
 const TABS = [['plat', 'Plat'], ['drive', 'Drive'], ['color', 'Color'], ['wrap', 'Wrap up']];
 $('tabs').innerHTML = TABS.map(t => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
-$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(t); };
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) { shut = null; go(t); } };
+/* the drawer: slide its handle down, or tap it, for a bigger map. A tab opens it again; so does a lot or a stop, only for as long as that is open */
+let shut = null, pull = null;
+const page = () => card ? card.id : tab === 'drive' && drv ? '' : sel.size === 1 && !(tab === 'color' && pencil !== 'look') ? [...sel][0] : sel.size > 1 && tab !== 'plat' ? [...sel].join() : '';
+function drawer() { const c = document.body.classList, was = c.contains('shut'), on = !pull && !!shut && (!page() || page() === shut.at); if (on === was) return false; c.toggle('shut', on); $('grab').setAttribute('aria-expanded', !on); $('grab').setAttribute('aria-label', on ? 'Slide this drawer open' : 'Slide this drawer closed'); return was && !on; }
+function hold() { const x = ax, y = ay; anchor(); SHOWN.p = $('tray').offsetHeight; const nx = ax, ny = ay; ax = x; ay = y; const c = wld(nx, ny); ax = nx; ay = ny; V.x = c[0]; V.y = c[1]; dirty = true; }   // the map holds still while the picker folds
+function slide(open) { const b = $('body'); pull = null; b.style.height = ''; if (!open && b.contains(document.activeElement)) document.activeElement.blur(); shut = open ? null : { at: page() }; drawer(); ui(); }
+$('grab').onpointerdown = e => { $('grab').setPointerCapture(e.pointerId); const was = document.body.classList.contains('shut'); pull = { y: e.clientY, was, h: was ? 0 : $('body').offsetHeight, d: 0, t: e.timeStamp }; };
+$('grab').onpointermove = e => { if (!pull) return; pull.d = e.clientY - pull.y; if (Math.abs(pull.d) < 5 && !pull.on) return; pull.on = true; drawer(); $('body').style.height = Math.max(0, pull.h - pull.d) + 'px'; anchor(); };   // the map glides along, so what you are looking at stays in the middle
+$('grab').onpointerup = e => { if (!pull) return; const q = pull, quick = Math.abs(q.d) / Math.max(1, e.timeStamp - q.t) > .4; if (!q.on) return slide(q.was); const far = Math.abs(q.d) > (quick ? 12 : 60); slide(q.was ? q.d < 0 && far : !(q.d > 0 && far)); };
+$('grab').onpointercancel = () => { if (pull) slide(!pull.was); };
+$('grab').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); slide(document.body.classList.contains('shut')); } };
 function go(t) { if (tab === 'drive' && t !== 'drive' && drv === 'sim') stopDrive(); tab = t; year = null; preview = null; sel.clear(); card = null; V.k = t === 'drive' ? .6 : 1; ui(); if (t !== 'drive' || !drv) fit(); }
 const SHOWN = { p: 0 }, far = () => real.filter(p => L[p].road > 67 && !S.seen[p]).length;
 function meters() { return Object.entries(SH).filter(([k]) => !F || k.split('|')[0] === F).sort((a, b) => D.filings.findIndex(f => a[0].startsWith(f.id + '|')) - D.filings.findIndex(f => b[0].startsWith(f.id + '|'))).map(([k, v]) => `<div class="meter"><div class="t"><span>${F ? '' : FIL[k.split('|')[0]].label + ' '}${{ SFR: 'Single-family', TH: 'Townhomes' }[k.split('|')[1]] || 'Lots, type not known yet'}: ${v.sold} of ${v.n} sold or started</span><b>${Math.round(100 * v.sold / v.n)}%</b></div><div class="bar"><div class="fill" style="width:${100 * v.sold / v.n}%"></div><div class="eighty" title="80%"></div></div>${v.sold / v.n >= .8 ? '<p><b>80% reached. Every lot of this type goes to full market.</b></p>' : ''}</div>`).join(''); }
@@ -393,7 +405,8 @@ function ui() {
       <label class="soft" for="sn">Notes on the whole filing</label><textarea id="sn" data-fil="${F}" rows="2" ${F ? '' : 'disabled placeholder="Pick a filing at the top to write its notes"'}>${F ? esc(S.sub[F]) : ''}</textarea><div class="row eq"><button class="btn go" id="send" ${demo ? 'disabled' : ''}>Send to my computer</button><button class="btn" id="wipe">Start over</button></div>${demo ? '<p class="soft">Rehearsals cannot be sent.</p>' : '<p class="soft">Sends your edits and photos for every filing, sorted by filing. RealWare is not changed until you batch it.</p>'}`; }
   const f = document.activeElement; if (f && $('body').contains(f) && /TEXTAREA/.test(f.tagName) && sig === tab + F + one) { dirty = true; return; }
   const top = sig === tab + F + one ? $('body').scrollTop : 0; const ae = document.activeElement, typing = sig === tab + F + one && ae && (ae.id === 'note' || ae.id === 'sn'); sig = tab + F + one; if ($('body')._h !== h && !typing) {   /* never redraws under someone typing */ $('body').innerHTML = $('body')._h = h; $('body').scrollTop = top; if (one && $('th')) thumbs(one); }
-  yearUI(); locUI(); const th = $('tray').offsetHeight; if (th !== SHOWN.p) { SHOWN.p = th; anchor(); } dirty = true;
+  yearUI(); locUI(); if (pull) return; const opened = drawer(), th = $('tray').offsetHeight; if (th !== SHOWN.p) { SHOWN.p = th; anchor(); }
+  if (opened && sel.size && W < 860) { const q = L[[...sel][0]].c, y = scr(...q)[1]; if (y > $('tray').getBoundingClientRect().top - 40) { const a = wld(ax, y), b = wld(ax, ay); V.x += a[0] - b[0]; V.y += a[1] - b[1]; } }   /* never leaves the lot you tapped under the drawer */ dirty = true;
 }
 async function thumbs(p) { try { const a = (await photos()).filter(x => x.pn === p); if ($('th')) $('th').innerHTML = a.map(x => `<img alt="Photo of lot ${lotNo(p)}" src="${URL.createObjectURL(x.blob)}">`).join(''); } catch (e) {} }
 $('body').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset, one = card ? card.lots[0] : [...sel][0];
@@ -421,7 +434,7 @@ function pickF(id) { if (drv === 'sim') stopDrive(); setF(id); try { localStorag
 $('fil').innerHTML = D.filings.length > 1 ? `<button data-f="">All</button>` + D.filings.map(f => `<button data-f="${f.id}">${esc(f.label)}</button>`).join('') : ''; $('fil').hidden = D.filings.length < 2;
 // a tap on the picker, anywhere but its filing buttons, folds it to a small box so more map shows; it opens unfolded every time
 $('title').onclick = e => { if (e.target.closest('#fil')) return; const on = document.body.classList.toggle('folded'), f = $('fold'); f.setAttribute('aria-expanded', !on); f.setAttribute('aria-label', on ? 'Open the filing picker' : 'Fold the filing picker away');
-  const x = ax, y = ay; anchor(); SHOWN.p = $('tray').offsetHeight; const nx = ax, ny = ay; ax = x; ay = y; const c = wld(nx, ny); ax = nx; ay = ny; V.x = c[0]; V.y = c[1]; dirty = true; };   // the map holds still
+  hold(); };   // the map holds still
 $('fil').onclick = e => { if (e.target.dataset.f != null) pickF(e.target.dataset.f); };
 function setDemo(on) { stopDrive(); save(); demo = on; load(); if (on) S = fresh(); me = null; sel.clear(); SH = share(); air = false; changed(); }
 $('xdemo').onclick = () => { setDemo(false); go('plat'); }; $('bfit').onclick = () => { follow = false; fit(); }; $('btilt').onclick = () => { V.k = V.k < 1 ? 1 : .6; ui(); }; $('bphoto').onclick = () => { air = !air; ui(); }; $('bundo').onclick = () => doUndo();
