@@ -10,10 +10,11 @@ p { margin:0 0 18px; color:#546473; } ul { list-style:none; margin:0 0 20px; pad
 li a { flex:1; padding:14px; color:inherit; text-decoration:none; font-weight:600; font-size:19px; } li small { display:block; font-weight:400; font-size:14px; color:#546473; }
 button,label.add { font:600 17px/1.2 system-ui,sans-serif; border:0; cursor:pointer; } li button { background:none; padding:0 16px; color:#546473; min-width:48px; }
 label.add { display:block; background:#D81B70; color:#fff; text-align:center; padding:17px; border-radius:3px; } input { position:absolute; opacity:0; width:1px; height:1px; }
-:focus-visible, input:focus-visible + label { outline:3px solid #1D2C3A; outline-offset:2px; } #msg { color:#1D2C3A; font-weight:600; min-height:1.5em; }
+:focus-visible, input:focus-visible + label { outline:3px solid #1D2C3A; outline-offset:2px; } #ver { font-size:13px; margin:28px 0 0; text-align:center; } #msg { color:#1D2C3A; font-weight:600; min-height:1.5em; }
 </style></head><body><main>
 <h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
 <input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat from this phone</label><p id="msg" role="status" style="margin-top:14px"></p>
+<p id="ver">Version 9</p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
 // This page holds no parcel records. Plats are added from the device and stay in its own storage; the policy above stops the page from sending anything elsewhere.
