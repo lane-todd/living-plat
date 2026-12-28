@@ -243,10 +243,17 @@ function changed() { SH = share(); save(); dirty = true; ui(); }
 /* ---------- driving ---------- */
 let drv = null, watch = null, follow = true, card = null, speed = 0, lastSave = 0, passenger = false, wake = null;
 const driving = () => drv === 'gps' && speed > 2.5 && !passenger;
+let BOX = null, away = 0;   // away: meters from the edge of the plat, or 0 once within half a mile
+const gap = p => { BOX = BOX || boxOf(ids); return Math.hypot(Math.max(BOX[0] - p[0], 0, p[0] - BOX[2]), Math.max(BOX[1] - p[1], 0, p[1] - BOX[3])); };
+const howFar = m => { const ft = m * 3.281; return ft < 1000 ? Math.round(ft / 10) * 10 + ' ft' : (ft / 5280).toFixed(1) + ' miles'; };
+const toward = p => { const x = (BOX[0] + BOX[2]) / 2 - p[0], y = p[1] - (BOX[1] + BOX[3]) / 2; return ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'][Math.round(Math.atan2(y, x) / (Math.PI / 4) + 8) % 8]; };
 function moveTo(p, dt, acc) {
+  const was = away, d0 = gap(p); away = d0 > (was ? 805 : 900) ? d0 : 0;
   const o = me ? me.p : null; if (o && dist(o, p) > 2) { const h = Math.atan2(p[0] - o[0], -(p[1] - o[1])); me.h = drv === 'gps' ? h : me.h + Math.atan2(Math.sin(h - me.h), Math.cos(h - me.h)) * Math.min(1, dt * 6); }
   if (!me) me = { p, h: 0 }; else if (dist(o, p) > 2 || drv !== 'gps') me.p = p;
   const last = S.trail[S.trail.length - 1];
+  if (away) { if (!was) { V.k = 1; fit(); } dirty = true; return; }   // too far to follow: keep the plat in view and log nothing
+  if (was) { V.k = .6; V.s = 3; follow = true; V.x = p[0]; V.y = p[1]; }
   if (acc <= 30 && (!last || dist(last, p) > 6)) { if (last && dist(last, p) > 150) S.trail.push(null); S.trail.push([Math.round(p[0]), Math.round(p[1]), Date.now()]);
     for (const q of ids) if (!S.seen[q] && dist(L[q].c, p) < L[q].rad + L[q].reach && edgeD(L[q], p) < L[q].reach) S.seen[q] = Date.now(); if (Date.now() - lastSave > 3000) { lastSave = Date.now(); save(); } }
   if (follow) { V.x += (p[0] - V.x) * Math.min(1, dt * 5); V.y += (p[1] - V.y) * Math.min(1, dt * 5); const d = -me.h - V.r; V.r += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 2.2); }
@@ -261,16 +268,16 @@ function step(t) { const dt = Math.min(.1, (t - lt) / 1000 || 0); lt = t; if (dr
   const q = quests().find(q => !answered(q) && !sim.skip.has(q.id) && Math.abs(q.at - sim.d) < Math.max(6, dt * sim.v * 1.5)); if (q) { sim.skip.add(q.id); openCard(q); } else if (t - hudT > 300) { hudT = t; ui(); } }
 function openCard(q) { card = q; sel = new Set(q.lots); ui(); }
 let locErr = '';
-function startDrive(kind) { locErr = ''; drv = kind; follow = true; card = null; sel.clear(); V.k = .6; V.s = Math.max(V.s, 3); if (kind === 'sim') { sim = { d: 0, v: 26, skip: new Set() }; me = null; S.trail.push(null); }
+function startDrive(kind) { locErr = ''; away = 0; drv = kind; follow = true; card = null; sel.clear(); V.k = .6; V.s = Math.max(V.s, 3); if (kind === 'sim') { sim = { d: 0, v: 26, skip: new Set() }; me = null; S.trail.push(null); }
   else { if (!navigator.geolocation) { drv = null; return toast('This device has no location service.'); }
     let lp = null, lt2 = 0; watch = navigator.geolocation.watchPosition(e => { const c = e.coords, R = 6378137, p = [(R * c.longitude * Math.PI / 180 - D.geo[0]) * D.geo[2], (D.geo[1] - R * Math.log(Math.tan(Math.PI / 4 + c.latitude * Math.PI / 360))) * D.geo[2]];
       const dt = Math.max(.5, (e.timestamp - lt2) / 1000); speed = c.speed != null ? c.speed : lp ? dist(p, lp) / dt : 0; lp = p; lt2 = e.timestamp; fixAt = Date.now(); moveTo(p, 1, c.accuracy);
       if (!driving() && !card) { const q = quests().find(q => !answered(q) && !sim_seen.has(q.id) && dist(q.c, p) < 45); if (q) { sim_seen.add(q.id); openCard(q); } } ui(); },
-      err => { if (err.code !== 1) return toast('Lost the GPS signal. Your drive picks up again when it comes back.'); stopDrive(); locErr = err.message || 'no reason given'; ui(); if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(q => { locErr += `; permission: ${q.state}`; ui(); }).catch(() => {}); }, { enableHighAccuracy: true, maximumAge: 1000 });
+      err => { if (err.code !== 1) { setTimeout(() => { if (drv === 'gps' && Date.now() - fixAt >= 8000) toast('Lost the GPS signal. Your drive picks up again when it comes back.'); }, 8000); return; } /* short dropouts pass without a message */ stopDrive(); locErr = err.message || 'no reason given'; ui(); if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(q => { locErr += `; permission: ${q.state}`; ui(); }).catch(() => {}); }, { enableHighAccuracy: true, maximumAge: 1000 });
     if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wake = w).catch(() => {}); }
   ui(); }
 const sim_seen = new Set();
-function stopDrive() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; drv = null; sim = null; card = null; speed = 0; if (wake) { wake.release(); wake = null; } save(); }
+function stopDrive() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; drv = null; sim = null; card = null; speed = 0; away = 0; if (wake) { wake.release(); wake = null; } save(); }
 
 /* ---------- typed or dictated notes: finished and tested, but switched off for now. Set to true to bring the box back on the Color tab ---------- */
 const DICTATE = false;
@@ -333,7 +340,7 @@ function ui() {
       : `<h2>${card.title}</h2><p>${card.why}</p><div class="row four">${Object.entries(STAGE).map(s => `<button class="btn" data-s="${s[0]}">${s[1][0].toUpperCase() + s[1].slice(1)}</button>`).join('')}</div><div class="row eq"><button class="btn" id="cambtn">Take photo</button><button class="btn" data-a="later">Later</button></div>`;
     else if (drv) { const nx = open.map(q => [q, me ? dist(q.c, me.p) : 0]).sort((a, b) => a[1] - b[1])[0], left = [], right = []; if (me) for (const p of real) if (dist(L[p].c, me.p) < L[p].rad + 36 && edgeD(L[p], me.p) < 36) { const dx = L[p].c[0] - me.p[0], dy = L[p].c[1] - me.p[1]; (Math.cos(me.h) * dx + Math.sin(me.h) * dy < 0 ? left : right).push(p); }
       const nice = a => a.length ? [...new Set(a.map(blockOf))].map(b => { const n = a.filter(p => blockOf(p) === b).map(lotNo).sort((x, y) => x - y); return b.slice(-3) + ': ' + (n.length > 1 ? n[0] + ' to ' + n[n.length - 1] : n[0]); }).join('; ') : 'none';
-      h = `<div id="hud">${seen}<small> of ${real.length} lots seen</small></div><table><tr><td>Left, block: lots</td><td>${nice(left)}</td></tr><tr><td>Right, block: lots</td><td>${nice(right)}</td></tr><tr><td>Next stop</td><td>${nx ? `${nx[0].title}, ${Math.round(nx[1] * 3.281 / 10) * 10} ft` : 'all answered'}</td></tr></table>${driving() ? '<p class="soft">Controls come back when you stop.</p><button class="btn" data-a="pass">I am the passenger</button>' : `<div class="row eq">${drv === 'sim' ? `<button class="btn" data-a="pause">${sim.pause ? 'Keep driving' : 'Pause'}</button><button class="btn" data-a="fast">${sim.v > 30 ? 'Normal speed' : 'Faster'}</button>` : '<button class="btn" data-a="follow">Follow me</button>'}<button class="btn" data-a="stop">End drive</button></div>`}`; }
+      h = (away ? `<h2>You're ${howFar(away)} from ${esc(D.name)}</h2><p>It is ${toward(me.p)} of you, in a straight line. The map starts following you within half a mile. Nothing is logged until then.</p>` : `<div id="hud">${seen}<small> of ${real.length} lots seen</small></div><table><tr><td>Left, block: lots</td><td>${nice(left)}</td></tr><tr><td>Right, block: lots</td><td>${nice(right)}</td></tr><tr><td>Next stop</td><td>${nx ? `${nx[0].title}, ${howFar(nx[1])}` : 'all answered'}</td></tr></table>`) + `${driving() ? '<p class="soft">Controls come back when you stop.</p><button class="btn" data-a="pass">I am the passenger</button>' : `<div class="row eq">${drv === 'sim' ? `<button class="btn" data-a="pause">${sim.pause ? 'Keep driving' : 'Pause'}</button><button class="btn" data-a="fast">${sim.v > 30 ? 'Normal speed' : 'Faster'}</button>` : away ? '' : '<button class="btn" data-a="follow">Follow me</button>'}<button class="btn" data-a="stop">End drive</button></div>`}`; }
     else h = one ? lotUI(one) : `<h2>${F && FIL[F].look ? 'Drive by the unplatted land' : 'One drive past every lot'}</h2><p>${ROUTE.length ? `The dashed line is ${(ROUTE.reduce((t, q, i) => i ? t + dist(q, ROUTE[i - 1]) : 0, 0) / 1609).toFixed(1)} miles and covers ${F ? 'this filing' : 'every filing'}. Each lot is logged to its own filing as you go by.` : 'No streets on the county map here yet, so there is no planned route. Your drive is still logged.'}${far() ? ` ${far()} lots are too far from any mapped street. Mark those blocks seen by hand.` : ''}</p><div class="row eq"><button class="btn go" data-a="gps">Start driving</button><button class="btn" data-a="sim" ${ROUTE.length ? '' : 'disabled'}>Rehearse here</button></div>${locErr ? `<h2>Location was refused</h2><p>In the phone's Settings, open Apps, Chrome, Permissions, Location. Choose Allow while using the app and turn on precise location. Then tap Start driving again.</p><p class="soft">Chrome's reason: ${esc(locErr)}; page: ${esc(location.protocol)} ${isSecureContext ? 'trusted' : 'not trusted'}</p>` : ''}`;
   } else if (one && !(tab === 'color' && pencil !== 'look')) h = lotUI(one);
   else if (sel.size > 1 && tab !== 'plat') h = groundUI(blockOf([...sel][0]));
@@ -385,7 +392,7 @@ async function pack() {
   for (const f of D.filings) { const txt = [S.sub[f.id], ...(inv[f.id] || [])].filter(Boolean).join('\n'); if (txt) of(f.id === 'land' ? L[ids.find(p => L[p].look)].sub : D.sec ? L[lotsAll[0]].sub : f.id)._sub = { note: txt, at: new Date().toISOString(), t: Date.now() }; }
   for (const id in subs) subs[id]._meta = { sub: id, savedAt: new Date().toISOString() };
   let ph = []; try { ph = await photos(); } catch (e) {}
-  return { out: { _bundle: 1, app: 'living plat', base: D.sub, records: D.snap, savedAt: new Date().toISOString(), subs, photos: ph.map(x => ({ file: x.id, taken: x.at, sha256: x.hash })), confirmed: S.ok, seen: S.seen, trail: S.trail }, ph };
+  return { out: { _bundle: 1, app: 'living plat', base: D.sub, records: D.snap, savedAt: new Date().toISOString(), subs, photos: ph.map(x => ({ file: x.id, taken: x.at, sha256: x.hash })), confirmed: S.ok, seen: S.seen, trail: S.trail.filter(q => !q || gap(q) <= 900) }, ph };   // never sends positions from outside the area
 }
 async function send() { if (demo) return; const { out, ph } = await pack(), files = [new File([JSON.stringify(out, null, 1)], `edits_all_${D.sub}.txt`, { type: 'text/plain' }), ...ph.map(x => new File([x.blob], x.id, { type: 'image/jpeg' }))];
   if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, title: D.name + ' field work' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
