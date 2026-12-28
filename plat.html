@@ -87,7 +87,7 @@ function setF(id) { F = FIL[id] ? id : ''; real = F ? lotsAll.filter(p => L[p].f
 /* ---------- saved work: the rehearsal has its own store, so it can never mix with real field work ---------- */
 let demo = false, S, undo = [];
 const key = () => 'livingplat-' + D.sub + (demo ? '-rehearsal' : '');
-const fresh = () => ({ lots: {}, seen: {}, ok: {}, trail: [], blocks: {}, quests: {}, sub: {} });
+const fresh = () => ({ lots: {}, seen: {}, ok: {}, trail: [], blocks: {}, quests: {}, sub: {}, subAt: {}, blockAt: {} });
 function load() { try { let raw = localStorage.getItem(key()), from = D.filings[0].id; if (!raw && !demo) for (const f of D.filings) if (!raw && (raw = localStorage.getItem('livingplat-' + f.id))) from = f.id;   // work saved by the first, one-filing version carries over
     S = Object.assign(fresh(), JSON.parse(raw || '{}')); for (const k of ['lots', 'seen', 'ok']) for (const p in S[k]) if (!L[p]) delete S[k][p]; if (typeof S.sub === 'string') { const o = S.sub; S.sub = {}; if (o) S.sub[from] = o; }
     for (const p in S.ok) if (!(S.lots[p] || {}).flag && !(S.lots[p] || {}).stage && !locked(p) && 'BCM'.includes(cls0(p) || '-')) S.lots[p] = Object.assign({ t: S.ok[p] }, S.lots[p], { flag: L[p].flag }); }   /* before 1.8.1 a color that matched the records was kept only as a check mark */ catch (e) { S = fresh(); } undo = []; }
@@ -113,14 +113,17 @@ function suggest(p) {
 const now = p => { const f = (S.lots[p] || {}).flag; return f && !at80(p) ? CLS[f.slice(0, 2)] : suggest(p); };
 function flagFor(p, c) { return cls0(p) === c && c !== 'W' ? L[p].flag : CODE[c] + '2027'; }   // a lot already at 1M, 3C or 4B keeps its flag and year, stored so the lot shows up as checked
 const sends = p => { const f = (S.lots[p] || {}).flag; return f && at80(p) && CLS[f.slice(0, 2)] !== 'M' ? CODE.M + '2027' : f; };   // the flag that goes to the workbook, with the 80% rule applied
-function put(p, patch) { const e = Object.assign(S.lots[p] || {}, patch, { t: Date.now() }); for (const k in e) if (e[k] === '' || e[k] == null) delete e[k]; if (Object.keys(e).length < 2) delete S.lots[p]; else S.lots[p] = e; }
+const PART = { flag: 'c', was: 'c', stage: 's', built: 's', vert: 's', infra: 'i', note: 'n', noteAt: 'n', photos: 'p' };   // each part of a lot carries its own time (at), so marks from two devices can be combined
+function put(p, patch, part) { const o = S.lots[p] || {}, e = { ...o }, at = e.at = { ...o.at }, t = Date.now(); if (!o.at) for (const k in o) if (PART[k]) at[PART[k]] = o.t;
+  for (const k in patch) if (PART[k] && (patch[k] || '') !== (o[k] || '')) at[PART[k]] = t; if (part) at[part] = t;
+  Object.assign(e, patch, { t }); for (const k in e) if (e[k] === '' || e[k] == null) delete e[k]; if (Object.keys(e).some(k => PART[k])) S.lots[p] = e; else delete S.lots[p]; }
 function clearStage(p) { const e = S.lots[p] || {}, f = e.flag || e.was || ''; put(p, { stage: '', built: '', vert: '', was: '', flag: f }); if (!f) delete S.ok[p]; delete S.quests[p]; }   // tapping the lit button again: back to how the lot was, its stop open again
-function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c), was: '' }); S.ok[p] = Date.now(); return true; }
+function colorLot(p, c) { if (locked(p)) return false; put(p, { flag: flagFor(p, c), was: '' }, 'c'); S.ok[p] = Date.now(); return true; }
 const STAGE = { none: 'not started', foundation: 'foundation', framing: 'framing', finished: 'finished' };
 const LEVEL = [['', 'none', 'Not started', 'foundation:10', 'Foundation 10%'], ['Framing', 'framing:25', '25%', 'framing:50', '50%', 'framing:75', '75%'], ['Finished', 'finished:99', '99%', 'finished:100', '100%']];
 const levelOf = e => !e || !e.stage ? '' : e.stage === 'none' ? 'none' : e.stage + ':' + (e.built || { foundation: 10, finished: 100 }[e.stage] || '');
 const levels = (attr, cur) => LEVEL.map(([name, ...o]) => `<div class="lev">${name ? `<span>${name}</span>` : ''}${o.map((v, i) => i % 2 ? '' : `<button class="btn ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" aria-label="${name} ${o[i + 1]}" ${attr}="${v}">${o[i + 1]}</button>`).join('')}</div>`).join('');
-function setStage(p, v) { if (locked(p)) return false; const [s, n] = v.split(':'); const f = (S.lots[p] || {}).flag; put(p, { stage: s, built: +n || { foundation: 10, finished: 100 }[s] || '', vert: s !== 'none', flag: s !== 'none' && /^2W/.test(f || '') ? '' : f, was: s !== 'none' && /^2W/.test(f || '') ? f : (S.lots[p] || {}).was }); /* a started lot counts as sold, so an earlier present worth color no longer stands */ S.ok[p] = Date.now(); quests().forEach(q => { if (q.kind !== 'ground' && q.lots[0] === p) S.quests[q.id] = s; }); return true; }
+function setStage(p, v) { if (locked(p)) return false; const [s, n] = v.split(':'); const f = (S.lots[p] || {}).flag; put(p, { stage: s, built: +n || { foundation: 10, finished: 100 }[s] || '', vert: s !== 'none', flag: s !== 'none' && /^2W/.test(f || '') ? '' : f, was: s !== 'none' && /^2W/.test(f || '') ? f : (S.lots[p] || {}).was }, 's'); /* a started lot counts as sold, so an earlier present worth color no longer stands */ S.ok[p] = Date.now(); quests().forEach(q => { if (q.kind !== 'ground' && q.lots[0] === p) S.quests[q.id] = s; }); return true; }
 
 /* ---------- stops: places where the records leave a question ---------- */
 let Q = null;
@@ -417,7 +420,7 @@ $('body').addEventListener('click', e => { const t = e.target.closest('button');
   if (d.seen) { remember(); real.filter(p => blockOf(p) === d.seen).forEach(p => S.seen[p] = S.seen[p] || Date.now()); changed(); toast('Block marked seen.'); return; }
   if (d.q) { const q = quests()[d.q]; V.x = q.c[0]; V.y = q.c[1]; V.s = 4; tab = 'color'; pencil = 'look'; sel = new Set(q.lots); ui(); anchor(); }
   else if (d.s) { remember(); if (levelOf(S.lots[one]) === d.s) { clearStage(one); changed(); return; } setStage(one, d.s); if (card) { card = null; sel.clear(); } changed(); }
-  else if (d.g) { remember(); const b = d.b, it = S.blocks[b] || [], n = it.includes(d.g) ? it.filter(x => x !== d.g) : it.concat(d.g); S.blocks[b] = n; for (const p of real) if (blockOf(p) === b && !locked(p)) put(p, { infra: pct(n) }); if (n.length) S.quests['g' + b] = 'seen'; else delete S.quests['g' + b]; changed(); }
+  else if (d.g) { remember(); const b = d.b, it = S.blocks[b] || [], n = it.includes(d.g) ? it.filter(x => x !== d.g) : it.concat(d.g); S.blocks[b] = n; S.blockAt[b] = Date.now(); for (const p of real) if (blockOf(p) === b && !locked(p)) put(p, { infra: pct(n) }); if (n.length) S.quests['g' + b] = 'seen'; else delete S.quests['g' + b]; changed(); }
   else if (d.p) { pencil = d.p; sel.clear(); $('body')._h = ''; ui(); } else if (d.hs) { houseStage = d.hs; ui(); }
   else if (d.a === 'done') { S.quests[card.id] = 'seen'; card = null; sel.clear(); changed(); } else if (d.a === 'later') { card = null; sel.clear(); ui(); }
   else if (d.a === 'gps') { if (demo) setDemo(false); tab = 'drive'; startDrive('gps'); } else if (d.a === 'sim') { setDemo(true); tab = 'drive'; startDrive('sim'); }
@@ -432,7 +435,7 @@ $('body').addEventListener('input', e => { if (e.target.id === 'ys') { year = D.
 // notes save with every keystroke, to the lot or filing the box was opened for, so nothing is lost by tapping away
 let noted = null; $('body').addEventListener('focusin', () => noted = null);
 $('body').addEventListener('input', e => { const t = e.target; if (t.id !== 'note' && t.id !== 'sn') return; $('body')._h = ''; if (noted !== t) { remember(); noted = t; $('bundo').disabled = false; }
-  if (t.id === 'note') { put(t.dataset.lot, { note: t.value, noteAt: t.value ? new Date().toISOString() : '' }); dirty = true; } else S.sub[t.dataset.fil] = t.value; save(); });
+  if (t.id === 'note') { put(t.dataset.lot, { note: t.value, noteAt: t.value ? new Date().toISOString() : '' }); dirty = true; } else { S.sub[t.dataset.fil] = t.value; S.subAt[t.dataset.fil] = Date.now(); } save(); });
 function pickF(id) { if (drv === 'sim') stopDrive(); setF(id); try { localStorage.setItem('livingplat-' + D.sub + '-filing', F); } catch (e) {} sel.clear(); card = null; preview = null; $('body')._h = ''; sig = ''; ui(); if (!drv) fit(); const b = $('fil').querySelector('[aria-pressed=true]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 $('fil').innerHTML = D.filings.length > 1 ? `<button data-f="">All</button>` + D.filings.map(f => `<button data-f="${f.id}">${esc(f.label)}</button>`).join('') : ''; $('fil').hidden = D.filings.length < 2;
 // a tap on the picker, anywhere but its filing buttons, folds it to a small box so more map shows; it opens unfolded every time
@@ -442,16 +445,19 @@ $('fil').onclick = e => { if (e.target.dataset.f != null) pickF(e.target.dataset
 function setDemo(on) { stopDrive(); save(); demo = on; load(); if (on) S = fresh(); me = null; sel.clear(); SH = share(); air = false; changed(); }
 $('xdemo').onclick = () => { setDemo(false); go('plat'); }; $('bfit').onclick = () => { follow = false; fit(); }; $('btilt').onclick = () => { V.k = V.k < 1 ? 1 : .6; ui(); }; $('bphoto').onclick = () => { air = !air; ui(); }; $('bundo').onclick = () => doUndo();
 /* ---------- hand-off: the same edits file sync_edits.ps1 already reads ---------- */
+// complete: this file is everything this device holds for the plat, so a mark erased here also goes away on the computer. dev: a random number that tells one device's marks from another's
+let DEV = ''; try { DEV = localStorage.getItem('livingplat-device') || ''; if (!DEV) localStorage.setItem('livingplat-device', DEV = [...crypto.getRandomValues(new Uint8Array(4))].map(x => x.toString(16).padStart(2, '0')).join('')); } catch (e) { DEV = DEV || 'nostore'; }
+const DEVICE = /iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'computer';
 async function pack() {
   const subs = {}, of = id => subs[id] = subs[id] || {}; for (const p in S.lots) of(L[p].sub)[p] = S.lots[p].flag ? { ...S.lots[p], flag: sends(p) } : S.lots[p];
-  const inv = {}; for (const b in S.blocks) if (S.blocks[b].length) { const p = lotsAll.find(p => blockOf(p) === b); (inv[L[p].f] = inv[L[p].f] || []).push(bl(b) + ': ' + S.blocks[b].join(', ').toLowerCase()); }
-  for (const f of D.filings) { const txt = [S.sub[f.id], ...(inv[f.id] || [])].filter(Boolean).join('\n'); if (txt) of(f.id === 'land' ? L[ids.find(p => L[p].look)].sub : D.sec ? L[lotsAll[0]].sub : f.id)._sub = { note: txt, at: new Date().toISOString(), t: Date.now() }; }
+  const inv = {}, wrote = { ...S.subAt }; for (const b in S.blocks) if (S.blocks[b].length) { const p = lotsAll.find(p => blockOf(p) === b); wrote[L[p].f] = Math.max(wrote[L[p].f] || 0, S.blockAt[b] || 0); (inv[L[p].f] = inv[L[p].f] || []).push(bl(b) + ': ' + S.blocks[b].join(', ').toLowerCase()); }
+  for (const f of D.filings) { const txt = [S.sub[f.id], ...(inv[f.id] || [])].filter(Boolean).join('\n'); if (txt) of(f.id === 'land' ? L[ids.find(p => L[p].look)].sub : D.sec ? L[lotsAll[0]].sub : f.id)._sub = { note: txt, t: wrote[f.id] || 0, ...(wrote[f.id] ? { at: new Date(wrote[f.id]).toISOString() } : {}) }; }
   for (const id in subs) subs[id]._meta = { sub: id, savedAt: new Date().toISOString() };
   let ph = []; try { ph = await photos(); } catch (e) {}
-  return { out: { _bundle: 1, app: 'living plat', base: D.sub, records: D.snap, savedAt: new Date().toISOString(), subs, photos: ph.map(x => ({ file: x.id, taken: x.at, sha256: x.hash })), confirmed: S.ok, seen: S.seen, trail: S.trail.filter(q => !q || gap(q) <= 900) }, ph };   // never sends positions from outside the area
+  return { out: { _bundle: 1, app: 'living plat', complete: 1, dev: DEV, device: DEVICE, base: D.sub, records: D.snap, savedAt: new Date().toISOString(), subs, photos: ph.map(x => ({ file: x.id, taken: x.at, sha256: x.hash })), confirmed: S.ok, seen: S.seen, trail: S.trail.filter(q => !q || gap(q) <= 900) }, ph };   // never sends positions from outside the area
 }
-async function send() { if (demo) return; const { out, ph } = await pack(), files = [new File([JSON.stringify(out, null, 1)], `edits_all_${D.sub}.txt`, { type: 'text/plain' }), ...ph.map(x => new File([x.blob], x.id, { type: 'image/jpeg' }))];
-  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, title: D.name + ' field work' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+async function send() { if (demo) return; const { out, ph } = await pack(), files = [new File([JSON.stringify(out, null, 1)], `edits_all_${D.sub}_${DEV}.txt`, { type: 'text/plain' }), ...ph.map(x => new File([x.blob], x.id, { type: 'image/jpeg' }))];
+  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); /* no title: the iPad saves it as a stray text file */ return; } catch (e) { if (e.name === 'AbortError') return; } }
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }, i * 300)); toast(files.length > 1 ? `Saving ${files.length} files to Downloads. If Chrome asks about multiple files, tap Allow.` : 'Saved to Downloads.'); }
 addEventListener('resize', () => { size(); });
 // coming back from Google Maps: keep the screen on again, since the phone drops that when another app is in front
