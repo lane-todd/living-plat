@@ -40,7 +40,7 @@ a.btn { display:flex; align-items:center; justify-content:center; text-align:cen
 .meter { margin:8px 0 12px; } .meter .bar { height:16px; border:1.5px solid var(--ink); background:#fff; position:relative; } .meter .fill { height:100%; background:var(--M); }
 .meter .eighty { position:absolute; left:80%; top:-5px; bottom:-5px; width:0; border-left:2.5px solid var(--tape); }
 .meter div.t { display:flex; justify-content:space-between; font-size:14px; }
-input[type=range] { width:100%; accent-color:var(--tape); height:34px; } #yr { font:600 44px/1 var(--hand); min-width:92px; } #ysum { min-height:40px; } #today { transition:opacity .15s; } #today.past { opacity:.35; }
+input[type=range] { width:100%; accent-color:var(--tape); height:34px; } #yr { font:600 44px/1 var(--hand); min-width:92px; } #ysum { min-height:40px; margin-bottom:4px; } #today { transition:opacity .15s; } #today.past { opacity:.35; }
 textarea,input[type=text] { width:100%; border:1.5px solid var(--ink); background:#fff; padding:9px 10px; border-radius:3px; }
 table { width:100%; border-collapse:collapse; font-size:15px; } td { padding:4px 0; border-top:1px solid var(--line); vertical-align:top; } td:first-child { color:var(--soft); width:38%; }
 #hud { font:600 40px/1 var(--hand); } #hud small { font-size:18px; color:var(--soft); }
@@ -339,7 +339,7 @@ function lotUI(p) { const l = L[p], e = S.lots[p] || {}, c = now(p);
 function yearUI() {   // changes only the words beside the slider, so the slider itself stays under your finger
   if (!$('ys')) return; const cnt = {}; if (year) ids.filter(mineNow).forEach(p => { const c = L[p].h[year]; if (c && c !== 'X') cnt[c] = (cnt[c] || 0) + 1; });
   $('yr').textContent = year || 'Now'; $('ys').value = year ? D.years.indexOf(year) : D.years.length; $('today').classList.toggle('past', !!year);
-  $('ysum').innerHTML = year ? Object.entries(cnt).map(([c, n]) => `<span style="white-space:nowrap"><span style="color:${COL[c]}">■</span> ${n} ${NAME[c]}</span>`).join(', ') || 'Nothing on record that year' : 'Drag back to watch it fill in, year by year.'; dirty = true;
+  $('ysum').innerHTML = year ? Object.entries(cnt).map(([c, n]) => `<span style="white-space:nowrap"><span style="color:${COL[c]}">■</span> ${n} ${NAME[c]}</span>`).join(', ') || 'Nothing on record that year' : ''; dirty = true;
 }
 let sig = '';
 function ui() {
