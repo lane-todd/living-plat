@@ -13,15 +13,15 @@ label.add { display:block; background:#D81B70; color:#fff; text-align:center; pa
 :focus-visible, input:focus-visible + label { outline:3px solid #1D2C3A; outline-offset:2px; } #ver { font-size:13px; margin:28px 0 0; text-align:center; } #msg { color:#1D2C3A; font-weight:600; min-height:1.5em; }
 </style></head><body><main>
 <h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
-<input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat from this phone</label><p id="msg" role="status" style="margin-top:14px"></p>
-<p id="ver">Version 1.8.2</p>
+<input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat</label><p id="msg" role="status" style="margin-top:14px"></p>
+<p id="ver">Version 1.8.3</p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
 // This page holds no parcel records. Plats are added from the device and stay in its own storage; the policy above stops the page from sending anything elsewhere.
 const $ = i => document.getElementById(i), say = t => $('msg').textContent = t;
 const db = new Promise((ok, no) => { const q = indexedDB.open('livingplat-plats', 1); q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
 const tx = async (m, f) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
-async function show() { const a = await tx('readonly', s => s.getAll()); $('about').hidden = a.length > 0; $('about').textContent = 'Add the plat files from your Downloads folder. They stay on this device.';
+async function show() { const a = await tx('readonly', s => s.getAll()); $('about').hidden = a.length > 0; $('about').textContent = 'Pick your plat files from Dropbox or Downloads. They stay on this device.';
   $('list').replaceChildren(...a.sort((x, y) => x.name.localeCompare(y.name)).map(p => { const li = document.createElement('li'), l = document.createElement('a'), s = document.createElement('small'), b = document.createElement('button');
     l.href = '#' + encodeURIComponent(p.id); l.textContent = p.name; s.textContent = `${p.id}, added ${new Date(p.at).toLocaleDateString()}`; l.append(s); b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + p.name);
     b.onclick = async () => { if (b.dataset.sure) { await tx('readwrite', s => s.delete(p.id)); say(p.name + ' removed. Your marks are kept if you add it again.'); show(); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }; li.append(l, b); return li; })); }
