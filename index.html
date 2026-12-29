@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WVohWXKnyc6Za9j8Ax4zWRZBsDOrMfjnADVLRUutT30=' 'sha256-Z8/G+v7X7m3Olury0V2chCAhGxqnCeQDFmODBgbhPOo=' 'sha256-cDlOuK7toYt6HU3lBxzHra1pZUgj9Zo8UDjtZgHz1/s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#1D2C3A">
 <title>Living Plat</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <style>
@@ -14,25 +14,41 @@ label.add { display:block; background:#D81B70; color:#fff; text-align:center; pa
 </style></head><body><main>
 <h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
 <input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat</label><p id="msg" role="status" style="margin-top:14px"></p>
-<p id="ver">Version 1.10.0</p>
+<p id="ver">Version 1.11.0</p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
+if (self !== top) { document.body.textContent = 'Open Living Plat in its own tab.'; throw 0; }   // never inside another site's page
 // This page holds no parcel records. Plats are added from the device and stay in its own storage; the policy above stops the page from sending anything elsewhere.
 const $ = i => document.getElementById(i), say = t => $('msg').textContent = t;
 const db = new Promise((ok, no) => { const q = indexedDB.open('livingplat-plats', 1); q.onupgradeneeded = () => q.result.createObjectStore('p', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
 const tx = async (m, f) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+// what a plat file must look like. Anything else is turned away here, before it is kept or opened
+const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), txt = (x, n = 200) => x == null || typeof x === 'string' && x.length <= n, num = x => typeof x === 'number' && isFinite(x), pt = q => Array.isArray(q) && q.length === 2 && q.every(num), pts = a => Array.isArray(a) && a.every(pt), is = (x, r) => typeof x === 'string' && r.test(x), day = x => x == null || is(x, /^(\d{4}-\d\d-\d\d)?$/), all = (o, r, f) => isO(o) && Object.keys(o).every(k => r.test(k) && f(o[k])), PN = /^\d{10}$/;
+const made = D => is(D.made, /^\d{4}-\d\d-\d\d \d\d:\d\d$/) ? `file made ${+D.made.slice(5, 7)}/${+D.made.slice(8, 10)}/${D.made.slice(0, 4)} at ${D.made.slice(11)}` : 'older file, made before 12/29/2026';
+const yr = y => Number.isInteger(y) && y >= 0 && y < 2200, kin = n => isO(n) && yr(n.y) && Array.isArray(n.up) && n.up.length < 500 && n.up.every(a => is(a, /^\w{1,20}$/)) && (n.p == null || is(n.p, /^[\w -]{0,30}$/)) && all(n.n ?? {}, /^\d{4}$/, num) && all(n.ac ?? {}, /^\d{4}$/, num) && (n.h == null || all(n.h, /^\d{4}$/, c => is(c, /^[A-Z]?$/)));   // the parcels a lot was split from
+const good = D => {
+  if (!isO(D) || !is(D.sub, /^\d{4,10}$/) || !D.name || !txt(D.name, 80) || !is(D.snap, /^\d{8}$/) || !(D.year == null || is(String(D.year), /^\d{4}$/)) || !(D.sec == null || D.sec === 0 || D.sec === 1) || !pt((D.geo || []).slice(0, 2)) || !num(D.geo[2]) || !D.geo[2]) return false;
+  if (!Array.isArray(D.years) || !D.years.every(y => is(y, /^\d{4}$/)) || !Array.isArray(D.filings) || !D.filings.length || !pts(D.route) || !txt(D.made, 16) || !all(D.tree ?? {}, /^\w{1,20}$/, kin) || !Array.isArray(D.old ?? []) || !(D.old ?? []).every(y => is(y, /^\d{4}$/))) return false;
+  const ids = new Set(); for (const f of D.filings) { if (!isO(f) || !is(f.id, /^(land|\/?\d{4,10})$/) || ids.has(f.id) || !f.label || !txt(f.label, 80) || !txt(f.name) || !pts(f.route)) return false; ids.add(f.id); }
+  const lot = l => isO(l) && pts(l.g) && l.g.length > 2 && pt(l.c) && ids.has(l.f) && is(l.sub, /^(\d{4,10}|S\d\dT\d\dR\d\d)$/) && is(l.acct, /^[A-Z]?\d{1,12}$/) && is(l.flag, /^\w{0,12}$/) && ['addr', 'ft', 'why', 'basis', 'absby', 'pno'].every(k => txt(l[k])) && is(String(l.val ?? ''), /^(\d+(\.\d+)?)?$/) && is(l.type ?? '', /^(SFR|TH)?$/) && num(l.acres) && num(l.road ?? 0)
+    && ['out', 'look', 'lt', 'sold'].every(k => l[k] == null || typeof l[k] === 'boolean' || l[k] === 0 || l[k] === 1) && is(l.stop ?? '', /^[a-z]{0,10}$/) && day(l.permit) && day(l.sale) && is(l.abs ?? '', /^(\d{4})?$/) && (l.b == null || isO(l.b) && txt(l.b.what) && num(l.b.pct)) && all(l.h, /^\d{4}$/, c => is(c, /^[A-Z]?$/));
+  return all(D.lots, PN, lot) && Object.values(D.lots).some(l => !l.out && !l.look) && all(D.near, /^[\w-]{1,20}$/, n => isO(n) && pts(n.g)) && Array.isArray(D.streets) && D.streets.every(s => isO(s) && txt(s.n) && pts(s.p)) && Array.isArray(D.tiles) && D.tiles.every(t => isO(t) && ['z', 'x', 'y', 's'].every(k => num(t[k])) && is(t.d, /^[A-Za-z0-9+/]*=*$/));
+};
 async function show() { const a = await tx('readonly', s => s.getAll()); $('about').hidden = a.length > 0; $('about').textContent = 'Pick your plat files from Dropbox or Downloads. They stay on this device.';
   $('list').replaceChildren(...a.sort((x, y) => x.name.localeCompare(y.name)).map(p => { const li = document.createElement('li'), l = document.createElement('a'), s = document.createElement('small'), b = document.createElement('button');
-    l.href = '#' + encodeURIComponent(p.id); l.textContent = p.name; s.textContent = `${p.id}, added ${new Date(p.at).toLocaleDateString()}`; l.append(s); b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + p.name);
+    l.href = '#' + encodeURIComponent(p.id); l.textContent = p.name; s.textContent = `${p.id}, ${made(p.D)}`; l.append(s); b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + p.name);
     b.onclick = async () => { if (b.dataset.sure) { await tx('readwrite', s => s.delete(p.id)); say(p.name + ' removed. Your marks are kept if you add it again.'); show(); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }; li.append(l, b); return li; })); }
-$('f').onchange = async e => { const ok = [], bad = []; for (const f of e.target.files) try { const t = await f.text(), a = t.indexOf('const D = '), b = a < 0 ? -1 : a + t.slice(a).search(/;\r?\n/); if (b < a || a < 0) throw 0; const D = JSON.parse(t.slice(a + 10, b)); if (!D.sub || !D.filings) throw 0;
+$('f').onchange = async e => { const ok = [], bad = [], kept = []; for (const f of e.target.files) try { const t = await f.text(), a = t.indexOf('const D = '), b = a < 0 ? -1 : a + t.slice(a).search(/;\r?\n/); if (b < a || a < 0) throw 0; const D = JSON.parse(t.slice(a + 10, b)); if (!good(D)) throw 0;
+    const old = await tx('readonly', s => s.get(D.sub));
+    if (old && JSON.stringify(old.D) !== JSON.stringify(D) && !confirm(`${old.name} (${D.sub}) is already on this device: ${made(old.D)}.\n\nReplace it with ${D.name} from ${f.name}: ${made(D)}? Your marks and photos are kept.`)) { kept.push(old.name); continue; }
     await tx('readwrite', s => s.put({ id: String(D.sub), name: String(D.name), at: Date.now(), D })); ok.push(D.name); } catch (x) { bad.push(f.name); }
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); e.target.value = ''; say([ok.length ? 'Added ' + ok.join(', ') + '.' : '', bad.length ? 'Not a Living Plat file: ' + bad.join(', ') + '.' : ''].join(' ')); show(); };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); e.target.value = ''; say([ok.length ? 'Added ' + ok.join(', ') + '.' : '', bad.length ? 'Not a Living Plat file, or it is damaged: ' + bad.join(', ') + '.' : '', kept.length ? 'Not replaced: ' + kept.join(', ') + '.' : ''].join(' ')); show(); };
 async function open_(id) { const p = await tx('readonly', s => s.get(id)); if (!p) { history.replaceState(null, '', location.pathname); return show(); }
-  const t = await (await fetch('plat.html')).text(), [h, z] = t.split('/*DATA*/');
-  document.open(); document.write(h + JSON.stringify(p.D).replace(/</g, '\\u003c') + z.replace('</body>', '<script>addEventListener("hashchange", () => location.reload());<\/script></body>')); document.close(); }
+  if (!good(p.D)) { history.replaceState(null, '', location.pathname); await show(); return say(p.name + ' is damaged or from a much older version. Remove it, then add it again. Your marks are kept.'); }
+  const t = await (await fetch('plat.html')).text(); window.PLAT = p.D;   // handed over as data, never written into the page as code
+  document.open(); document.write(t); document.close(); }
 addEventListener('hashchange', () => location.reload());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-const want = decodeURIComponent(location.hash.slice(1)); (want ? open_(want) : show()).catch(() => say('This browser would not open its storage. Check that you are not in a private tab.'));
+let want = ''; try { want = decodeURIComponent(location.hash.slice(1)); } catch (e) { history.replaceState(null, '', location.pathname); } (want ? open_(want) : show()).catch(() => say('This browser would not open its storage. Check that you are not in a private tab.'));
 }
 </script></body></html>
