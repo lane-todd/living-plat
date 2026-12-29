@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/wjsEiS+GUkezODHneyOOQ8PCQDx5SOQWhMssO4IHlQ=' 'sha256-Z8/G+v7X7m3Olury0V2chCAhGxqnCeQDFmODBgbhPOo=' 'sha256-RSaoC4Po3JPDd/GdG76Xo48+ajqvxh1+pgcVcqLu4kE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/wjsEiS+GUkezODHneyOOQ8PCQDx5SOQWhMssO4IHlQ=' 'sha256-Z8/G+v7X7m3Olury0V2chCAhGxqnCeQDFmODBgbhPOo=' 'sha256-pQJzm3f0rjnMI6Cuz6WpXySS1z82WMhGE+F5KPMGifk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#1D2C3A">
 <title>Living Plat</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <style>
@@ -14,7 +14,7 @@ label.add { display:block; background:#D81B70; color:#fff; text-align:center; pa
 </style></head><body><main>
 <h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
 <input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat</label><p id="msg" role="status" style="margin-top:14px"></p>
-<p id="ver">Version 1.12.0</p>
+<p id="ver">Version 1.13.0</p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
 if (self !== top) { document.body.textContent = 'Open Living Plat in its own tab.'; throw 0; }   // never inside another site's page
