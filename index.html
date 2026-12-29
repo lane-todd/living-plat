@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WVohWXKnyc6Za9j8Ax4zWRZBsDOrMfjnADVLRUutT30=' 'sha256-Z8/G+v7X7m3Olury0V2chCAhGxqnCeQDFmODBgbhPOo=' 'sha256-cDlOuK7toYt6HU3lBxzHra1pZUgj9Zo8UDjtZgHz1/s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/wjsEiS+GUkezODHneyOOQ8PCQDx5SOQWhMssO4IHlQ=' 'sha256-Z8/G+v7X7m3Olury0V2chCAhGxqnCeQDFmODBgbhPOo=' 'sha256-RSaoC4Po3JPDd/GdG76Xo48+ajqvxh1+pgcVcqLu4kE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#1D2C3A">
 <title>Living Plat</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <style>
@@ -14,7 +14,7 @@ label.add { display:block; background:#D81B70; color:#fff; text-align:center; pa
 </style></head><body><main>
 <h1>Living Plat</h1><p>offline plats, living taps.</p><p id="about"></p><ul id="list"></ul>
 <input type="file" id="f" accept=".html,text/html" multiple><label class="add" for="f">Add a plat</label><p id="msg" role="status" style="margin-top:14px"></p>
-<p id="ver">Version 1.11.0</p>
+<p id="ver">Version 1.12.0</p>
 </main><script>
 { // its own block, so its names never clash with the plat written over it
 if (self !== top) { document.body.textContent = 'Open Living Plat in its own tab.'; throw 0; }   // never inside another site's page
@@ -26,12 +26,13 @@ const tx = async (m, f) => { const d = await db; return new Promise((ok, no) => 
 const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), txt = (x, n = 200) => x == null || typeof x === 'string' && x.length <= n, num = x => typeof x === 'number' && isFinite(x), pt = q => Array.isArray(q) && q.length === 2 && q.every(num), pts = a => Array.isArray(a) && a.every(pt), is = (x, r) => typeof x === 'string' && r.test(x), day = x => x == null || is(x, /^(\d{4}-\d\d-\d\d)?$/), all = (o, r, f) => isO(o) && Object.keys(o).every(k => r.test(k) && f(o[k])), PN = /^\d{10}$/;
 const made = D => is(D.made, /^\d{4}-\d\d-\d\d \d\d:\d\d$/) ? `file made ${+D.made.slice(5, 7)}/${+D.made.slice(8, 10)}/${D.made.slice(0, 4)} at ${D.made.slice(11)}` : 'older file, made before 12/29/2026';
 const yr = y => Number.isInteger(y) && y >= 0 && y < 2200, kin = n => isO(n) && yr(n.y) && Array.isArray(n.up) && n.up.length < 500 && n.up.every(a => is(a, /^\w{1,20}$/)) && (n.p == null || is(n.p, /^[\w -]{0,30}$/)) && all(n.n ?? {}, /^\d{4}$/, num) && all(n.ac ?? {}, /^\d{4}$/, num) && (n.h == null || all(n.h, /^\d{4}$/, c => is(c, /^[A-Z]?$/)));   // the parcels a lot was split from
+const rowOk = r => Array.isArray(r) && r.length === 5 && r.every(n => Number.isInteger(n) && n >= 0);   // one year of the yearly count
 const good = D => {
   if (!isO(D) || !is(D.sub, /^\d{4,10}$/) || !D.name || !txt(D.name, 80) || !is(D.snap, /^\d{8}$/) || !(D.year == null || is(String(D.year), /^\d{4}$/)) || !(D.sec == null || D.sec === 0 || D.sec === 1) || !pt((D.geo || []).slice(0, 2)) || !num(D.geo[2]) || !D.geo[2]) return false;
-  if (!Array.isArray(D.years) || !D.years.every(y => is(y, /^\d{4}$/)) || !Array.isArray(D.filings) || !D.filings.length || !pts(D.route) || !txt(D.made, 16) || !all(D.tree ?? {}, /^\w{1,20}$/, kin) || !Array.isArray(D.old ?? []) || !(D.old ?? []).every(y => is(y, /^\d{4}$/))) return false;
+  if (!Array.isArray(D.years) || !D.years.every(y => is(y, /^\d{4}$/)) || !Array.isArray(D.filings) || !D.filings.length || !pts(D.route) || !txt(D.made, 16) || !all(D.tree ?? {}, /^\w{1,20}$/, kin) || !all(D.led ?? {}, /^\d{4,10}$/, f => all(f, /^\d{4}$/, rowOk)) || !Array.isArray(D.old ?? []) || !(D.old ?? []).every(y => is(y, /^\d{4}$/))) return false;
   const ids = new Set(); for (const f of D.filings) { if (!isO(f) || !is(f.id, /^(land|\/?\d{4,10})$/) || ids.has(f.id) || !f.label || !txt(f.label, 80) || !txt(f.name) || !pts(f.route)) return false; ids.add(f.id); }
   const lot = l => isO(l) && pts(l.g) && l.g.length > 2 && pt(l.c) && ids.has(l.f) && is(l.sub, /^(\d{4,10}|S\d\dT\d\dR\d\d)$/) && is(l.acct, /^[A-Z]?\d{1,12}$/) && is(l.flag, /^\w{0,12}$/) && ['addr', 'ft', 'why', 'basis', 'absby', 'pno'].every(k => txt(l[k])) && is(String(l.val ?? ''), /^(\d+(\.\d+)?)?$/) && is(l.type ?? '', /^(SFR|TH)?$/) && num(l.acres) && num(l.road ?? 0)
-    && ['out', 'look', 'lt', 'sold'].every(k => l[k] == null || typeof l[k] === 'boolean' || l[k] === 0 || l[k] === 1) && is(l.stop ?? '', /^[a-z]{0,10}$/) && day(l.permit) && day(l.sale) && is(l.abs ?? '', /^(\d{4})?$/) && (l.b == null || isO(l.b) && txt(l.b.what) && num(l.b.pct)) && all(l.h, /^\d{4}$/, c => is(c, /^[A-Z]?$/));
+    && ['out', 'look', 'lt', 'sold', 'up'].every(k => l[k] == null || typeof l[k] === 'boolean' || l[k] === 0 || l[k] === 1) && is(l.stop ?? '', /^[a-z]{0,10}$/) && day(l.ev) && (l.ay == null || yr(l.ay)) && day(l.permit) && day(l.sale) && is(l.abs ?? '', /^(\d{4})?$/) && (l.b == null || isO(l.b) && txt(l.b.what) && num(l.b.pct)) && all(l.h, /^\d{4}$/, c => is(c, /^[A-Z]?$/));
   return all(D.lots, PN, lot) && Object.values(D.lots).some(l => !l.out && !l.look) && all(D.near, /^[\w-]{1,20}$/, n => isO(n) && pts(n.g)) && Array.isArray(D.streets) && D.streets.every(s => isO(s) && txt(s.n) && pts(s.p)) && Array.isArray(D.tiles) && D.tiles.every(t => isO(t) && ['z', 'x', 'y', 's'].every(k => num(t[k])) && is(t.d, /^[A-Za-z0-9+/]*=*$/));
 };
 async function show() { const a = await tx('readonly', s => s.getAll()); $('about').hidden = a.length > 0; $('about').textContent = 'Pick your plat files from Dropbox or Downloads. They stay on this device.';
